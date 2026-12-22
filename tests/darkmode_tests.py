@@ -475,7 +475,8 @@ class ShadeAndPickerTests(DarkModeCase):
             self.assertTrue(dm._left_alone(button, "QToolButton"), name)
             self.assertEqual(name in dm.FLAG_TOOL_NAMES, name != u"flagRed", "its icon mapped: " + name)
         import io
-        source = io.open(dm.__file__.replace(".pyc", ".py"), encoding="utf-8").read()
+        with io.open(dm.__file__.replace(".pyc", ".py"), encoding="utf-8") as script:
+            source = script.read()
         self.assertIn(u"in FLAG_TOOL_NAMES:\n            _swap_icon(widget)", source)
 
     def test_a_sheet_noted_as_seen_is_fontlabs_not_ours(self):
@@ -660,7 +661,30 @@ class ShadeAndPickerTests(DarkModeCase):
             self.assertNotIn((2, 3), shares, "past the cross' color: something else")
             self.assertEqual(len(shares), 3)
         self.assertEqual(dm._tab_cross_shares(Picture({}, 226), 220), [], "no cross: the mouse is not over the tab")
+        underline = dict(((x, 21), 125) for x in range(14))
+        self.assertEqual(dm._tab_cross_shares(Picture(underline, 52), 220), [], "leave the underline alone")
         self.assertEqual(dm._tab_cross_shares(Picture({(5, 9): 221}, 221), 220), [], "a ground as light as the cross")
+
+    def test_docking_cross_follows_the_current_closable_page_in_both_engines(self):
+        bar = FakeWidget("YTabBar", parent=self.tabs, inherits=("QTabBar",))
+        bar.tabsClosable = True
+        pages = [FakeWidget("YSketchBoard"), FakeWidget("FontWindow")]
+        self.tabs.widget = lambda index: pages[index]
+        tab = FakeGeometry(100, 22)
+        tab.x, tab.y = lambda: 100, lambda: 0
+        bar.tabAt = lambda point: point.x() // 100
+        bar.tabRect = lambda index: tab
+        for kind in ("crosses", "island"):
+            dm._set_effect(bar, dm._record(bar), kind)
+            effect = bar.graphicsEffect()
+            self.assertIs(effect.property("freelab_docking_cross"), False)
+            self.assertIsNone(dm._docking_cross(bar, qtfakes.QPoint(-1, 5)))
+            self.assertIsNone(dm._docking_cross(bar, qtfakes.QPoint(13, 5)), "Sketchboard")
+            self.assertIs(dm._docking_cross(bar, qtfakes.QPoint(113, 11)), tab)
+            self.assertTrue(dm._tab_cross_hit(tab, qtfakes.QPoint(113, 11)))
+            self.assertFalse(dm._tab_cross_hit(tab, qtfakes.QPoint(140, 11)))
+        bar.tabsClosable = False
+        self.assertIsNone(dm._docking_cross(bar, qtfakes.QPoint(113, 11)))
 
     def test_a_canvas_pictures_are_found_where_fontlab_draws_them(self):
         """The review of November 25: a picture in a glyph came out as its negative. Its place comes from FontLab:

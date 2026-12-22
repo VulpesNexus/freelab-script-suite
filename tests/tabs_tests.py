@@ -813,6 +813,8 @@ class DragTests(StateCase):
         is closed by FontLab's own slot; released elsewhere, it is a click on the tab."""
         bar = self.cross_bar()
         closed, chosen = [], []
+        updates = []
+        bar.update = lambda: updates.append(self.down)
         area = self.main_area
         area.onTabCloseRequested = lambda index: closed.append(index)
         area.setCurrentIndex = lambda index: chosen.append(index)
@@ -825,6 +827,7 @@ class DragTests(StateCase):
         self.assertTrue(ft.on_released())
         self.run_later()
         self.assertEqual((closed, chosen), ([2], []), "one click closes")
+        self.assertEqual(updates, [True, False], "both events reach the painter even if the filter consumes them")
         self.down, self.at = True, Point(220, 5)
         self.assertTrue(ft.on_pressed(area, 2, bar, Point(220, 5)))
         self.down, self.at = False, Point(226, 5)  # (released off the cross, the mouse hardly moved)
@@ -894,15 +897,44 @@ class DragTests(StateCase):
         ft.on_bar_entered(bar)
         self.assertFalse(timer.active, "undockable: FontLab's own cross")
         self.set_options(True, True)
+        self.at = Point(250, 5)
         ft.on_bar_entered(bar)
         self.assertTrue(timer.active)
         state["cross_label"] = label
-        self.at = Point(250, 5)
         ft.hover_cross()
         self.assertEqual((label.visible, label.geometry), (True, (200 + ft.CROSS_INSET, 0, ft.CROSS_SIZE, 22)))
+
+        class Effect(object):
+            def __init__(self):
+                self.props = {}
+
+            def property(self, key):
+                return self.props.get(key)
+
+            def setProperty(self, key, value):
+                self.props[key] = value
+
+        effect, updates = Effect(), []
+        bar.graphicsEffect = lambda: effect
+        bar.update = lambda: updates.append(1)
+        ft.hover_cross()
+        self.assertTrue(label.visible, "an unrelated effect cannot replace the label")
+        effect.setProperty("freelab_docking_cross", False)
+        ft.hover_cross()
+        ft.hover_cross()
+        self.assertFalse(label.visible, "never put the label over the dark button")
+        self.assertTrue(effect.property(ft.CROSS_PROP))
+        self.assertEqual(len(updates), 1, "no repaint on every timer tick")
+        bar.graphicsEffect = lambda: None
+        ft.hover_cross()
+        self.assertTrue(label.visible, "back to light mode without leaving the tab")
+        bar.graphicsEffect = lambda: effect
+        ft.hover_cross()
         self.at = Point(250, 60)  # (the mouse left the bar)
         ft.hover_cross()
         self.assertEqual((label.visible, timer.active), (False, False))
+        self.assertFalse(effect.property(ft.CROSS_PROP))
+        self.assertEqual(len(updates), 2)
 
     def test_a_click_chooses_its_tab_at_the_release(self):
         """The review of 2026-11-23: the view changed at the press, under a tab being moved. A click chooses its tab

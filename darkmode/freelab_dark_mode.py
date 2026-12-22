@@ -42,7 +42,7 @@ import re
 import sys
 import time
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 MODULE_NAME = "freelab_dark_mode"
 REAPPLY_DELAYS_MS = (0, 1500, 5000)  # FontLab may restyle itself after the startup script runs
 ORIGINAL_STYLE_FALLBACK = "windowsvista"  # Qt's default on Windows; the only style plugin FontLab 7 ships
@@ -214,6 +214,8 @@ def _dark_box(image):
 # video, the same evening). So FontLab's own drawing is kept and made stronger: over the bar's mapping, each
 # pixel of a tab's cross box gets the light color at the share of the way it goes from its tab's ground to the
 # cross' color (draw_tab_crosses): the shape, its place, its fading, all FontLab's.
+# Tab Docking can supply a second mark when it takes over presses. In that case the effect draws the
+# button once on a clean background and Tab Docking hides its label (the review of December 22).
 TAB_CROSS_COLOR = (212, 212, 212)  # the mouse on the cross
 TAB_CROSS_DIM = (140, 140, 140)  # the mouse elsewhere on the tab: dimmer, as FontLab's was liked
 TAB_CROSS_HIT = 7  # pixels from the cross' center: the mouse on it
@@ -225,6 +227,83 @@ TAB_CROSS_FROM = 4  # pixels from a tab's left edge: the box FontLab's cross is 
 TAB_CROSS_SPAN = 14  # (the name starts at 18 at the nearest, the tab's padding)
 TAB_CROSS_MIN_STEP = 3  # the cross' color this far from the tab's ground at least (mean of the channels)
 TAB_CROSS_SLACK = 3  # a pixel past the cross' color by more is something else (FontLab's highlight under the mouse)
+DOCKING_CROSS_PROP = "freelab_docking_cross"  # also read by freelab_tabs.hover_cross
+DOCKING_CROSS_LEFT = 2  # the hover square's left edge, measured on December 22
+DOCKING_CROSS_CENTER = DOCKING_CROSS_LEFT + TAB_CROSS_SQUARE // 2
+
+
+def _tab_cross_hit(tab, mouse, docking=False):
+    """Use the same target for mouse tracking and painting, even as the mark fades."""
+    cx = tab.x() + (DOCKING_CROSS_CENTER if docking else TAB_CROSS_CENTER)
+    cy = tab.y() + tab.height() / 2.0
+    return abs(mouse.x() - cx) <= TAB_CROSS_HIT and abs(mouse.y() - cy) <= TAB_CROSS_HIT
+
+
+def _docking_cross(bar, mouse):
+    """The main tab whose press Tab Docking handles. The hover timer can lag a move or a tab closing,
+    so look up the page again at paint time."""
+    index = bar.tabAt(mouse)
+    if index < 0 or not _prop(bar, "tabsClosable"):
+        return None
+    page = bar.parentWidget().widget(index)
+    if page is None or _class_name(page) == "YSketchBoard":
+        return None
+    tab = bar.tabRect(index)
+    if tab.width() >= TAB_CROSS_FROM + TAB_CROSS_SPAN and tab.height() >= TAB_CROSS_SQUARE + 2:
+        return tab
+    return None
+
+
+def _without_tab_button(pixmap, tab):
+    """Remove FontLab's hover button before either engine draws the bar. Its square starts two pixels
+    into the tab, left of the glyph sample. Continue the plain column beside it through the button,
+    keeping the tab's top, underline, and title (which can start at 18)."""
+    QRect, QPainter = _core("QRect"), _gui("QPainter")
+    left = tab.x() + DOCKING_CROSS_LEFT
+    top = tab.y() + (tab.height() - TAB_CROSS_SQUARE) // 2
+    ratio = _pixel_ratio(pixmap)
+    if left >= 1:
+        strip = QRect(int((left - 1) * ratio), int(top * ratio), 1, int(TAB_CROSS_SQUARE * ratio))
+        width = TAB_CROSS_SQUARE
+    else:
+        # Scrolled partly out of view. The column is gone, but the row just above the button remains.
+        width = left + TAB_CROSS_SQUARE
+        if width <= 0:
+            return pixmap
+        strip = QRect(0, int((top - 1) * ratio), int(width * ratio), 1)
+        left = 0
+    copy = pixmap.copy()
+    painter = QPainter(copy)
+    try:
+        painter.setCompositionMode(QPainter.CompositionMode_Source)
+        painter.drawPixmap(QRect(left, top, width, TAB_CROSS_SQUARE), pixmap, strip)
+    finally:
+        painter.end()
+    return copy
+
+
+def _draw_docking_cross(painter, tab, mouse, held, offset):
+    """One close mark even when FontLab still draws its own under Tab Docking's fallback."""
+    QColor, QPainter, QPen = _gui("QColor"), _gui("QPainter"), _gui("QPen")
+    QPointF = _core("QPointF")
+    hot = _tab_cross_hit(tab, mouse, docking=True)
+    painter.save()
+    try:
+        painter.translate(offset.x() + tab.x() + DOCKING_CROSS_CENTER, offset.y() + tab.y() + tab.height() / 2.0)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        if hot and held:
+            painter.setPen(_core("Qt").NoPen)
+            painter.setBrush(QColor(*TAB_CROSS_PRESSED))
+            half = TAB_CROSS_SQUARE / 2.0
+            painter.drawRoundedRect(_core("QRectF")(-half, -half, 2 * half, 2 * half), 3.0, 3.0)
+            painter.scale(TAB_CROSS_PRESSED_SCALE, TAB_CROSS_PRESSED_SCALE)
+        pen = QPen(QColor(*(TAB_CROSS_COLOR if hot else TAB_CROSS_DIM)))
+        pen.setWidthF(1.8)
+        painter.setPen(pen)
+        painter.drawLine(QPointF(-3.5, -3.5), QPointF(3.5, 3.5))
+        painter.drawLine(QPointF(-3.5, 3.5), QPointF(3.5, -3.5))
+    finally:
+        painter.restore()
 
 
 def _tab_cross_shares(image, cross):
@@ -236,11 +315,15 @@ def _tab_cross_shares(image, cross):
         width, height = image.width(), image.height()
         values = []
         counts = {}
+        # The tab's underline can also lie between the ground and the text color. It used to light up
+        # for the full width of the sample and pull the center of a pressed cross down.
+        margin = max(1, (height - TAB_CROSS_SQUARE) // 2)
         for y in range(height):
             for x in range(width):
                 color = QColor.fromRgb(image.pixel(x, y))
                 value = (color.red() + color.green() + color.blue()) // 3
-                values.append((x, y, value))
+                if margin <= y < height - margin:
+                    values.append((x, y, value))
                 counts[value] = counts.get(value, 0) + 1
         ground = max(counts, key=lambda v: counts[v])
         step = cross - ground
@@ -1562,8 +1645,8 @@ def _on_tab_mouse(bar, kind):
             k = bar.tabAt(mouse)
             if k >= 0:
                 tab = bar.tabRect(k)
-                cx, cy = tab.x() + TAB_CROSS_CENTER, tab.y() + tab.height() / 2.0
-                on = abs(mouse.x() - cx) <= TAB_CROSS_HIT and abs(mouse.y() - cy) <= TAB_CROSS_HIT
+                effect = record.get("effect")
+                on = _tab_cross_hit(tab, mouse, effect is not None and effect.property(DOCKING_CROSS_PROP))
                 held = on and bool(int(_qt()[0].instance().mouseButtons()) & int(_core("Qt").LeftButton))
                 hot = (k, on, held)
         if record.get("cross_hot") != hot:
@@ -2804,9 +2887,16 @@ def _effect_classes():
                                              QRect(edge.right(), edge.top(), 1, edge.height())):
                                     painter.fillRect(line, color)
                         return
+                    docking = None
+                    if kind in ("crosses", "island") and self.property(DOCKING_CROSS_PROP):
+                        mouse = self.freelab_widget.mapFromGlobal(_gui("QCursor").pos())
+                        tab = _docking_cross(self.freelab_widget, mouse)
+                        docking = (tab, mouse)
+                        if tab is not None:
+                            pixmap = _without_tab_button(pixmap, tab)
                     if kind == "crosses":  # a tab bar the hooks map: drawn as it is, dark mode's close crosses over it
                         painter.drawPixmap(offset, pixmap)
-                        draw_tab_crosses(self, painter, pixmap, offset)
+                        draw_tab_crosses(self, painter, pixmap, offset, docking)
                         return
                     if kind == "checks":  # a list the hooks map: drawn as it is, the app's check boxes over FontLab's
                         draw_item_checks(self, painter, pixmap, offset)
@@ -2897,7 +2987,7 @@ def _effect_classes():
                         draw_checked_tools(self, painter, pixmap, offset)
                     if kind == "island" and self.freelab_widget.inherits("QTabBar") \
                             and _prop(self.freelab_widget, "tabsClosable"):
-                        draw_tab_crosses(self, painter, pixmap, offset)
+                        draw_tab_crosses(self, painter, pixmap, offset, docking)
                 except Exception as exc:
                     _note_error("effect", exc)
                     draw_as_it_is(self, painter)  # (guarded: dark mode review, round 1, #2)
@@ -3239,16 +3329,21 @@ def _effect_classes():
                 return None  # (not a check picture: text, or nothing alike)
             return (left - rect.x(), top - rect.y(), side)
 
-        def draw_tab_crosses(effect, painter, pixmap, offset):
+        def draw_tab_crosses(effect, painter, pixmap, offset, docking=None):
             """A document tab's close cross, light, over the bar's mapping, where FontLab drew its own (see
             TAB_CROSS_COLOR)."""
             QColor, QImage, QPainter = _gui("QColor"), _gui("QImage"), _gui("QPainter")
             app = _qt()[0].instance()
             bar = effect.freelab_widget
+            held = bool(int(app.mouseButtons()) & int(Qt.LeftButton))
+            if docking is not None:
+                tab, mouse = docking
+                if tab is not None:
+                    _draw_docking_cross(painter, tab, mouse, held, offset)
+                return
             text = app.palette().color(_gui("QPalette").WindowText)
             cross = (text.red() + text.green() + text.blue()) // 3
             mouse = bar.mapFromGlobal(_gui("QCursor").pos())
-            held = bool(int(app.mouseButtons()) & int(Qt.LeftButton))
             for k in range(bar.count):
                 try:
                     tab = bar.tabRect(k)
@@ -3261,7 +3356,7 @@ def _effect_classes():
                     weight = sum(share for _, _, share in shares)
                     cx = box.x() + sum(x * share for x, _, share in shares) / weight + 0.5
                     cy = box.y() + sum(y * share for _, y, share in shares) / weight + 0.5
-                    on = abs(mouse.x() - cx) <= TAB_CROSS_HIT and abs(mouse.y() - cy) <= TAB_CROSS_HIT
+                    on = _tab_cross_hit(tab, mouse)
                     pressed = on and held
                     red, green, blue = TAB_CROSS_COLOR if on else TAB_CROSS_DIM
                     overlay = QImage(box.width(), box.height(), QImage.Format_ARGB32)
@@ -4881,6 +4976,8 @@ def _set_effect(widget, record, kind, keys=None):
     # after the mapping (see draw_mapped's defringe)
     effect.freelab_view = kind == "ink" and parent is not None and any(parent.inherits(c) for c in INK_VIEW_PARENTS)
     effect.setProperty(EFFECT_PROP, kind)
+    if kind in ("crosses", "island") and widget.inherits("QTabBar") and _prop(widget, "tabsClosable"):
+        effect.setProperty(DOCKING_CROSS_PROP, False)
     widget.setGraphicsEffect(effect)  # deletes any effect FreeLab set before
     record["effect"], record["kind"] = effect, kind  # PythonQt deletes it if no Python reference is kept
     # Effects nest: each draws the widgets inside it that have an effect of their own as they come out

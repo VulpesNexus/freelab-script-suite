@@ -19,7 +19,7 @@ short timer then watches the mouse until its button is released.
 That is the first of two options ("reorder", on by default). The second ("no_undock", off by
 default) keeps the main window's tabs in it: the press on a main window tab is kept from FontLab's tab
 bar, so there is no tab for it to drag away (the tab is chosen by FreeLab, as the click would have, and
-FreeLab shows a close cross of its own on the tab under the mouse, FontLab showing none on such tabs);
+FreeLab supplies a close cross on the tab under the mouse, since FontLab sometimes omits it);
 should FontLab make a window all the same, the tab is merged back at the place it had when pressed;
 and FontLab's Undock commands (Window > Docking) are hidden. With both, FreeLab follows the drag itself: the marker shows along the bar,
 and a tab released on or near it moves to that place, one released anywhere else stays where it is;
@@ -334,6 +334,7 @@ def marker_x(bar, page_of, page, slot):
 CROSS_WIDTH = 24  # the close cross's zone: this far from a tab's left end
 CROSS_INSET, CROSS_SIZE = 5, 16  # FreeLab's own cross: this far in from the tab's left end, this wide
 HOVER_MS = 80  # how often the tab under the mouse is looked for, while the mouse is over the main tab bar
+CROSS_PROP = "freelab_docking_cross"  # on a dark mode effect that can paint the close button itself
 ENTER_EVENT = 10  # QEvent::Enter
 
 
@@ -397,6 +398,7 @@ def on_pressed(tab_widget, index, bar=None, pos=None):
     state["drag"] = drag
     if own:
         state["own_press"] = drag
+        _repaint_cross(drag)
     if from_main and not on_cross:
         try:  # (the tab shown at the press: kept until the release, hold_view)
             drag["shown"], drag["count"] = tab_widget.currentIndex, tab_widget.count
@@ -459,6 +461,7 @@ def _end_own(drag, point):
     """The end of a press FreeLab kept, once: a click (the mouse not moved) chooses its tab, a drag is ended
     (finish_own), both once the filter or the timer that saw the release has returned."""
     drag["released"] = True
+    _repaint_cross(drag)
     start = drag["start"]
     moved = drag["started"] or abs(point.x() - start.x()) + abs(point.y() - start.y()) >= drag_distance()
     if moved:
@@ -469,6 +472,15 @@ def _end_own(drag, point):
         _later_in(0, "choose_tab", drag.get("tabs"), drag["page"])
         if _options()["no_undock"] and drag["index"] >= 0:
             _later("put_back", drag["page"], drag["index"])  # (should FontLab have made a window all the same)
+
+
+def _repaint_cross(drag):
+    """A consumed press or release can miss dark mode's mouse filter. Poll may see the release first."""
+    if drag.get("cross"):
+        try:
+            drag["bar"].update()
+        except Exception:
+            pass  # the bar may already be gone
 
 
 def _released_on_cross(drag, point):
@@ -497,10 +509,30 @@ def on_bar_entered(bar):
     state = _state()
     if not _options()["no_undock"] or not _in_main_window(bar.parentWidget()):
         return
+    if state.get("hover_bar") is not None and state["hover_bar"] is not bar:
+        _hide_cross()
     state["hover_bar"] = bar
     timer = state.get("hover_timer")
     if timer is not None and not timer.active:
         timer.start()
+    hover_cross()
+
+
+def _delegate_cross(bar, active):
+    """The flag lives on the effect. When Qt removes it, the next hover tick restores the label."""
+    try:
+        effect = bar.graphicsEffect()
+        if effect is None:
+            return False
+        previous = effect.property(CROSS_PROP)
+        if previous is None:
+            return False
+        if bool(previous) != active:
+            effect.setProperty(CROSS_PROP, active)
+            bar.update()
+        return active
+    except Exception:
+        return False
 
 
 def _cross_label(bar):
@@ -510,6 +542,8 @@ def _cross_label(bar):
     state = _state()
     label = state.get("cross_label")
     if label is None or not _alive(label) or label.parentWidget() is not bar:
+        if label is not None and _alive(label):
+            label.hide()
         label = QtGui.QLabel(u"\u00d7", bar)
         label.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents, True)
         label.setAlignment(QtCore.Qt.AlignCenter)
@@ -537,7 +571,8 @@ def hover_cross():
             return
         index = bar.tabAt(local)
         tabs = bar.parentWidget()
-        if index < 0 or cross_zone(bar, index) is None or _class(tabs.widget(index)) == "YSketchBoard":
+        if (_delegate_cross(bar, True) or index < 0 or cross_zone(bar, index) is None
+                or _class(tabs.widget(index)) == "YSketchBoard"):
             label = state.get("cross_label")
             if label is not None and _alive(label):
                 label.hide()
@@ -555,6 +590,8 @@ def hover_cross():
 def _hide_cross():
     """FreeLab's cross hidden and the looking for a tab under the mouse ended. Never raises."""
     state = _state()
+    if state.get("hover_bar") is not None:
+        _delegate_cross(state["hover_bar"], False)
     try:
         timer = state.get("hover_timer")
         if timer is not None:
@@ -1363,6 +1400,7 @@ def apply_options(chosen):
         hide_marker()
         _remove_dock_buttons()
     if not chosen["no_undock"]:
+        _hide_cross()
         try:
             show_undock()
         except Exception as exc:
