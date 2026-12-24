@@ -4480,6 +4480,10 @@ class SingleChoiceTests(unittest.TestCase):
         self.assertIn(u"label.setProperty(NO_FONT_HIDDEN_PROP, True)", body)
         self.assertIn(u"has_font and label.property(NO_FONT_HIDDEN_PROP)", body)
 
+    def test_a_windows_tabs_switch_without_a_font(self):
+        # (they act on the window alone; the views' "n/a" and hidden captions, images 289 to 292, are seen so)
+        self.assertFalse([kind for kind in ak.NO_FONT_KINDS if u"Tab" in kind])
+
     def test_the_label_before_a_control_in_its_row_captions_it(self):
         class Item(object):
             def __init__(self, widget=None, layout=None):

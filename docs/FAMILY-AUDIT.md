@@ -8,7 +8,7 @@ A survey of 4,986 fonts (those on the computer and the corpus's) found that only
 
 The window keeps every FreeLab window's layout ([WINDOWS.md](WINDOWS.md)). The top line names the window's font and how many sources are ticked, with the reference: *Sans: 3 of 5 sources ticked (reference Regular).* (the counts with their noun in bold); under it, the status line of the tab shown, then the header's line. The options follow, in one row: *Add files…*, *Reference:* [a dropdown], and *Compare* at their end. Under them, the sources' list over the results, in a splitter: the list's frame, the handle right under it, then a line, the tabs, and the tab's list. The log follows, then the bottom row: *Tick all*, *Untick all*, and *Show in Glyph window* at the left, *Assemble as masters*, *Cancel*, and *Close* at the right.
 
-With no font open, the top line reads *No font is open. This window hooks to the next font you open, or click Add files… to open a family's fonts.*, on one line. Every control is grayed then but *Add files…*, which opens fonts, and the *Reference* dropdown reads a grayed *n/a*.
+With no font open, the top line reads *No font is open. This window hooks to the next font you open, or click Add files… to open a family's fonts.*, on one line. Every control is grayed then but *Add files…*, which opens fonts, and the tabs, which only switch between empty lists, and the *Reference* dropdown reads a grayed *n/a*.
 
 ## Sources
 

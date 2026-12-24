@@ -9001,8 +9001,9 @@ def window_has_font(owner):
 def no_font_states(dialog):
     """A window with no font (images 193 to 210): its separators hidden (there is nothing under
     them to set apart), and its controls grayed (nothing they act on), but the tools menu, the arrows,
-    help, Close, and what a tool keeps usable without a font (WITHOUT_FONT_PROP). Given back as a font
-    comes; meanwhile enable() keeps them grayed whatever the tool asks."""
+    help, Close, what a tool keeps usable without a font (WITHOUT_FONT_PROP), and the window's tabs: they
+    act on the window alone, and each view has its own look without a font (images 289 to 292). Given back as
+    a font comes; meanwhile enable() keeps them grayed whatever the tool asks."""
     QtGui = _qt()[1]
     owner = window_owner(dialog)
     if owner is None:
