@@ -772,7 +772,7 @@ class StaleCodeTests(unittest.TestCase):
         live 2026-12-24)."""
         circled = [self.component(u"ring"), self.component(u"uniAC00", 0.5, 0, 0, 0.5, 250, 200)]
         turned = [self.component(u"uniAC00", 0, 1, -1, 0, 700, 10)]
-        both = [self.component(u"uniAC00"), self.Shape()]  # (각 of 가 and a drawn final)
+        both = [self.component(u"uniAC00"), self.Shape()]  # (uniAC01: uniAC00 and a drawn final)
         layers = self.hangul({u"uniAC00": [self.Shape()], u"uniAC01": both, u"uniAC04": [self.Shape()]},
                              {u"ring": [self.Shape()], u"uni326E": circled, u"turned": turned,
                               u"uni326E.alt": [self.component(u"uni326E", 1, 0, 0, 1, 40, 0)]})
