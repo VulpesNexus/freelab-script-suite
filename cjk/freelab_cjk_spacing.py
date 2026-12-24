@@ -2276,6 +2276,8 @@ class CJKSpacingDialog(object):
         for glyph in glyphs:  # (measured anew once FontLab draws their components' new outlines)
             for master in self.hangul_parts:
                 measure_anew(glyph.getLayerByName(master))
+        if syllables:
+            self.ak.reflow_glyph_tab(self.fontlab)
         compiled = u""
         if written:
             self.step(WRITE_STEPS, COMPILE_STEP, 0.0, False)

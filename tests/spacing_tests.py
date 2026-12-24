@@ -881,6 +881,10 @@ class HistoryFailureTests(unittest.TestCase):
             layer = type("Layer", (), {"update": lambda _: updated.append(name)})()
             return type("Glyph", (), {"name": name, "isNull": False, "update": lambda _: None,
                                       "getLayerByName": lambda _, master: layer})()
+        text = type("Block", (), {"reformat": lambda _: updated.append("the text in front")})()
+        canvas = type("Canvas", (), {"textBlocks": lambda _: [text]})()
+        workspace = type("Workspace", (), {"getActiveCanvas": lambda _: canvas})()
+        dialog.fontlab.flWorkspace = type("Space", (), {"instance": staticmethod(lambda: workspace)})
         dialog.package.findName = glyph
         dialog.composites = {"Tbar": ("T", ["hyphen"], 1.0), "Tbaracute": ("Tbar", ["acute"], 1.0), "eacute": ("e", ["acute"], 1.0)}
         dialog.mixed = {"Tstroke": ["T"]}
@@ -888,7 +892,8 @@ class HistoryFailureTests(unittest.TestCase):
         self.assertEqual(steps, [u"FreeLab Auto Spacing (before)", u"FreeLab Auto Spacing"])
         named = ["the font", "T", "Tbar", "Tstroke", "Tbaracute"]
         self.assertEqual(told, [named, named], "before the change too, for Undo")
-        self.assertEqual(updated, named[1:], "each layer's box read anew, once the step is made")
+        self.assertEqual(updated, named[1:] + ["the text in front"], "each layer's box read anew, once the step is made, "
+                                                                     "then the Glyph tab's text laid out by the new widths")
 
     def test_what_is_built_on_a_glyph_is_found_through_others_and_round_a_loop(self):
         parts = {"b": ["a"], "c": ["b", "x"], "d": ["y"], "a": ["c"]}

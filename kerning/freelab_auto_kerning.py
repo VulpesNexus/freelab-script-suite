@@ -2049,6 +2049,18 @@ def notify_changed(fontlab, package, title, glyphs=(), added=None, coverage=Fals
     return status
 
 
+def reflow_glyph_tab(fontlab):
+    """The text of the Glyph tab in front laid out anew, after a write that set widths: FontLab drew the glyphs' new
+    outlines there and gave their new widths under them, but left each glyph where the old widths had put it until the
+    tab was shown again (live, 2026-12-24). Nothing to do with another tab in front (no canvas, or one without text).
+    notifyPackageContentUpdated does it too, at the cost notify_changed keeps clear of."""
+    try:
+        for block in fontlab.flWorkspace.instance().getActiveCanvas().textBlocks():
+            block.reformat()
+    except Exception:
+        pass  # (a redraw)
+
+
 def history_state(package):
     """The font's place in FontLab's History (it changes with each step, undo, and redo), or None."""
     try:

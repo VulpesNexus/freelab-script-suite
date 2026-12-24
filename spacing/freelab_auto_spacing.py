@@ -1628,7 +1628,7 @@ class AutoSpacingDialog(object):
 
     def after_writing(self, glyphs=()):
         """notify_changed's WriteStatus; the glyphs' layers told to measure their boxes anew (FontLab kept a
-        composite's old one)."""
+        composite's old one), and the text of an open Glyph tab laid out by the new widths."""
         status = self.ak.notify_changed(self.fontlab, self.package, u"FreeLab Auto Spacing", glyphs)
         for glyph in glyphs:
             try:
@@ -1636,6 +1636,7 @@ class AutoSpacingDialog(object):
             except Exception:
                 pass  # (a redraw)
             self.touched(glyph)
+        self.ak.reflow_glyph_tab(self.fontlab)
         return status
 
     def show(self):

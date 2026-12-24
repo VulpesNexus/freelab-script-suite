@@ -1036,6 +1036,21 @@ class BeforeChangesTests(unittest.TestCase):
         self.assertTrue(status.ok)
         self.assertEqual(status.message(), u"")
 
+    def test_the_text_of_the_glyph_tab_in_front_is_laid_out_anew(self):
+        """After a script set widths, FontLab left each glyph of an open Glyph tab where the old widths had put it, until
+        the tab was shown again (live, 2026-12-24)."""
+        laid_out = []
+        block = type("Block", (), {"reformat": lambda own: laid_out.append(own)})
+        blocks = [block(), block()]
+        canvas = type("Canvas", (), {"textBlocks": lambda own: list(blocks)})()
+        for in_front, wanted in ((canvas, blocks), (None, [])):  # (None: a Font window in front, or no font open)
+            del laid_out[:]
+            workspace = type("Workspace", (), {"getActiveCanvas": lambda own, shown=in_front: shown})()
+            ak.reflow_glyph_tab(type("FontLab", (), {
+                "flWorkspace": type("Space", (), {"instance": staticmethod(lambda space=workspace: space)})})())
+            self.assertEqual(laid_out, wanted)
+        ak.reflow_glyph_tab(type("FontLab", (), {})())  # (a FontLab without it: a redraw, never an error)
+
     def test_every_write_begins_with_before_changes_where_undo_needs_it(self):
         """Each tool that writes records the font first. Kerning, feature code, and font info are the font's
         own state (recorded when FontLab opens a font: live, they went on Undo), but the step records the

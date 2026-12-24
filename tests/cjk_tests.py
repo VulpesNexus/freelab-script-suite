@@ -591,8 +591,9 @@ class StaleCodeTests(unittest.TestCase):
                                        self.busy.append(("progress", stoppable))),
             busy_end=staticmethod(lambda owner: self.busy.append(("end", None))),
             busy_stopping=staticmethod(lambda owner: False), Stopped=Exception,
+            reflow_glyph_tab=staticmethod(lambda fontlab: self.laid_out.append(list(self.updated))),
             font_named=staticmethod(lambda name, master=None, masters=1: u"%s, master %s" % (name, master))))
-        self.busy = []
+        self.busy, self.updated, self.laid_out = [], [], []
         dialog.harvest = lambda: None
         dialog.hangul_chosen = lambda: []
         dialog.current_font = lambda: package
@@ -622,6 +623,7 @@ class StaleCodeTests(unittest.TestCase):
         self.assertEqual(sorted(features.written), ["halt", "palt"])
         self.assertIn(u"pos uni3042 <-10 0 -20 0>;", features.texts["palt"], "the font's own rule kept")
         self.assertEqual(self.history, ["before", "notify"])
+        self.assertEqual(self.laid_out, [], "no width changed: the Glyph tab's text left alone")
         # (image 183: under the top row's progress, never stoppable, always ended)
         self.assertEqual((self.busy[0][0], self.busy[-1][0]), ("start", "end"))
         self.assertFalse(any(stoppable for kind, stoppable in self.busy if kind != "end"), self.busy)
@@ -723,7 +725,7 @@ class StaleCodeTests(unittest.TestCase):
         others: the font's glyphs that are no syllables."""
         every = dict(shapes_of, **others)
         dialog, features = self.make({})
-        self.updated, self.set_anew = [], []  # (the layers updated since FontLab was told of the write, and before)
+        self.set_anew = []  # (the layers updated before FontLab was told of the write; self.updated: since)
         layers = dict((name, type("Layer", (), {"shapes": shapes, "advanceWidth": 1000.0,
                                                 "update": lambda l, name=name: self.updated.append(name)})())
                       for name, shapes in every.items())
@@ -791,6 +793,7 @@ class StaleCodeTests(unittest.TestCase):
         self.assertEqual([sorted(names) for names in self.named], [sorted(named)] * 2, "before the write too, for Undo")
         self.assertEqual(sorted(self.set_anew), [u"uniAC00", u"uniAC01", u"uniAC04"], "each syllable's box measured anew")
         self.assertEqual(sorted(self.updated), sorted(named), "and, with their glyphs' new outlines, those of components")
+        self.assertEqual(self.laid_out, [self.updated], "then the Glyph tab's text, once, by the new widths")
         self.assertIn(("info", u"2 glyphs built on the syllables set stay as drawn."), self.logged)
 
     def test_syllables_no_glyph_is_built_on_are_not_named(self):
