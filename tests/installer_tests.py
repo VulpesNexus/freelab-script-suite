@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -479,6 +480,65 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(held.read_bytes(), (ROOT / "spacing" / "freelab_auto_spacing.py").read_bytes())
         self.assertFalse(retired.exists())
+
+    def test_a_script_held_for_a_moment_is_waited_for(self):
+        """2026-12-24: an install with FontLab closed ended with status 1, "Unable to remove the file to be
+        replaced", because a virus scanner still held one file."""
+        self.write(MINE)
+        self.assertEqual(self.run_installer()[0], 0)
+        held = self.scripts / "FreeLab" / "freelab_auto_spacing.py"
+        held.write_bytes(b"old spacing")
+        staged = Path(str(held) + ".freelab-new")
+        handle = open(str(held), "rb")
+        self.addCleanup(handle.close)
+        waited = []
+
+        def let_go():  # (a second after the installer has staged the file, so its first tries meet the holder)
+            for _ in range(1200):
+                if staged.exists():
+                    waited.append(True)
+                    break
+                threading.Event().wait(0.05)
+            threading.Event().wait(1.0)
+            handle.close()
+        holder = threading.Thread(target=let_go)
+        holder.start()
+        code, out = self.run_installer()
+        holder.join()
+        self.assertEqual(waited, [True])
+        self.assertEqual(code, 0, out)
+        self.assertEqual(held.read_bytes(), (ROOT / "spacing" / "freelab_auto_spacing.py").read_bytes())
+
+    def test_a_replacement_refused_for_a_moment_is_made_again(self):
+        """A replacement refused after the installer's own test of the file passed: tried again until the holder is
+        gone, and given up, the file left as it was, once the wait is spent. The installer's functions run alone."""
+        target = self.tmp / "target.module"
+        text = INSTALLER.read_text(encoding="ascii")
+        parts = text[text.index("$holdWait = "):text.index("function Test-Changed")]
+        script = self.tmp / "patient.ps1"
+        script.write_text(parts + r"""
+$target = Join-Path $PSScriptRoot 'target.module'
+$holder = [System.IO.File]::Open($target, 'Open', 'Read', 'ReadWrite')
+try { [System.IO.File]::Replace("$target.new", $target, [NullString]::Value, $true) }
+catch { Write-Output "refused $($_.Exception.InnerException.HResult -band 0xFFFF)" }
+$script:slept = 0
+function Start-Sleep([int]$Milliseconds) { $script:slept++; if ($script:slept -eq 3) { $holder.Close() } }
+Move-IntoPlace "$target.new" $target ([NullString]::Value)
+Write-Output "slept $script:slept $([System.IO.File]::ReadAllText($target))"
+$holder = [System.IO.File]::Open($target, 'Open', 'Read', 'ReadWrite')
+[System.IO.File]::WriteAllText("$target.new", 'newer')
+$script:slept = 10
+try { Move-IntoPlace "$target.new" $target ([NullString]::Value) } catch { Write-Output "gave up after $script:waited" }
+$holder.Close()
+Write-Output "left $([System.IO.File]::ReadAllText($target))"
+""", encoding="ascii")
+        target.write_text("old")
+        Path(str(target) + ".new").write_text("new")
+        proc = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script)],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
+                              creationflags=NO_WINDOW, timeout=60)
+        self.assertEqual(proc.stdout.split("\n")[:-1], ["refused 32", "slept 3 new", "gave up after 5000", "left new"],
+                         proc.stderr)
 
     def test_a_font_held_open_is_kept_and_the_install_succeeds(self):
         self.write(MINE)

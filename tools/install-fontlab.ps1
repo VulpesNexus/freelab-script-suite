@@ -274,6 +274,29 @@ if ($null -eq (Find-Blocks $currentLines $ownOpen $ownClose) -or $null -eq (Find
     Write-Output "$startup has a FreeLab begin marker without its end marker, or the reverse, or two blocks' markers mixed, so it is left as it is. Remove the broken block by hand and run this again."
     exit 1
 }
+# What Windows refuses because another program holds the file is asked again until the wait is spent: a virus
+# scanner opens a file just written or closed, and for some 30 to 90 ms its replacement is refused ("Unable to
+# remove the file to be replaced": 8 of 150 files, 2026-12-24). One wait serves every file of a step, so files
+# FontLab holds until it quits cost it once, not once each. The last refusal is thrown as it came.
+$holdWait = 5000  # milliseconds
+$script:waited = 0
+function Invoke-Patiently([scriptblock]$action) {
+    while ($true) {
+        try { & $action; return }
+        catch {
+            if ($script:waited -ge $holdWait) { throw }
+            Start-Sleep -Milliseconds 50
+            $script:waited += 50
+        }
+    }
+}
+# A staged file put in its place (looked for at each try: Windows can refuse with the old file already gone).
+function Move-IntoPlace([string]$temp, [string]$target, $kept) {
+    Invoke-Patiently {
+        if ([System.IO.File]::Exists($target)) { [System.IO.File]::Replace($temp, $target, $kept, $true) }
+        else { [System.IO.File]::Move($temp, $target) }
+    }
+}
 function Test-Changed([string]$text) {
     return $text.TrimEnd("`n") -ne $normalized.TrimEnd("`n")
 }
@@ -294,8 +317,8 @@ function Save-Startup([string]$text) {
     $temp = "$startup.freelab-new"
     try {
         [System.IO.File]::WriteAllText($temp, $text, (New-Object System.Text.UTF8Encoding $bom))
-        if ([System.IO.File]::Exists($startup)) { [System.IO.File]::Replace($temp, $startup, "$startup.freelab-previous", $true) }
-        else { [System.IO.File]::Move($temp, $startup) }
+        $script:waited = 0
+        Move-IntoPlace $temp $startup "$startup.freelab-previous"
     }
     catch {
         if ([System.IO.File]::Exists($temp)) { [System.IO.File]::Delete($temp) }
@@ -461,10 +484,11 @@ foreach ($f in $files) {
 }
 # Each installed file to be replaced opened alone first: one another program holds (FontLab, a font it
 # registered; an editor) is found before anything is replaced, not halfway.
+$script:waited = 0
 $replace = New-Object System.Collections.ArrayList
 foreach ($s in $staged) {
     if ([System.IO.File]::Exists($s.Target)) {
-        try { [System.IO.File]::Open($s.Target, 'Open', 'ReadWrite', 'None').Close() }
+        try { Invoke-Patiently { [System.IO.File]::Open($s.Target, 'Open', 'ReadWrite', 'None').Close() } }
         catch {
             $reason = Get-Reason $_
             [System.IO.File]::Delete($s.Temp)
@@ -483,10 +507,10 @@ if ($incomplete.Count -gt 0) {
     Write-Output 'Nothing installed was replaced.'
     Write-Summary
 }
+$script:waited = 0
 foreach ($s in $replace) {
     try {
-        if ([System.IO.File]::Exists($s.Target)) { [System.IO.File]::Replace($s.Temp, $s.Target, [NullString]::Value, $true) }
-        else { [System.IO.File]::Move($s.Temp, $s.Target) }
+        Move-IntoPlace $s.Temp $s.Target ([NullString]::Value)
         Write-Output "Copied $($s.Name) to $scripts"
     }
     catch {
