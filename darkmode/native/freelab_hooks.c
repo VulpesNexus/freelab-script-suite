@@ -98,7 +98,7 @@ static int subpixel_widget(const void *device)
 /* Lists whose rows Qt draws in colors FontLab puts in their data (the Metrics panel's widths, in
  * black): on these viewports, dark pens (from FontLab's code, or from Qt's item drawing in
  * Qt5Widgets) are mapped light as they are set, and nothing else is. The script engine maps such
- * lists' pixels afterwards (its ink effect), which left dark remnants in rows repainted while
+ * lists' pixels afterward (its ink effect), which left dark remnants in rows repainted while
  * scrolling. */
 static uintptr_t ink_widgets[KEEP_MAX];
 static int ink_count;

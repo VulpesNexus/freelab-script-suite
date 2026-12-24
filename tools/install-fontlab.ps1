@@ -21,7 +21,7 @@
 # auto kerning core is required (the exit status is 1 without it).
 # The first install keeps the original startup script as
 # startupScript.py.freelab-backup, and each change keeps the file it replaced as
-# startupScript.py.freelab-previous. Quit FontLab first or restart it afterwards:
+# startupScript.py.freelab-previous. Quit FontLab first or restart it afterward:
 # FontLab reads its Scripts folder and startup script when it starts.
 # The exit status is 1 when anything required could not be done (listed at the
 # end); a font FontLab holds open is replaced at the next install.

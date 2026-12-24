@@ -208,7 +208,7 @@ EXPORT int freelab_kern_pair(const uint8_t *l, int lw, const uint8_t *r, int rw,
 
 #define NO_INK 1e9 /* a left profile with no ink in the row; the right profile holds -NO_INK */
 
-/* Each row's left and right ink edges, where the coverage crosses half, between pixel centres
+/* Each row's left and right ink edges, where the coverage crosses half, between pixel centers
  * (x + 0.5): left[y] and right[y], or NO_INK and -NO_INK in a row without ink. Returns the
  * number of rows with ink. */
 EXPORT int freelab_kern_profiles(const uint8_t *cov, int w, int h, int stride, double *left, double *right)

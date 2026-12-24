@@ -381,7 +381,7 @@ def on_pressed(tab_widget, index, bar=None, pos=None):
     # release (on_released), so that the view does not change under a tab being moved (the review of
     # 2026-11-23).
     # (but a press on the tab's close cross, which is the bar's own: kept, the cross took two clicks; and
-    # handed to the bar afterwards as a click made up here, the cross was no longer shown, a held tab was
+    # handed to the bar afterward as a click made up here, the cross was no longer shown, a held tab was
     # chosen after two seconds, and a window no longer merged into another, the review of 2026-11-23. FontLab
     # follows the mouse beneath Qt's events, and a made-up click left it waiting for a release.)
     # (2026-11-24: FontLab showed no cross on main window tabs once their presses were kept from it, and

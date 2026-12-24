@@ -2159,7 +2159,7 @@ class WindowTests(unittest.TestCase):
         sys._freelab_windows["unfreed"] = []
 
     def test_work_still_pending_on_a_tool_let_go_does_nothing(self):
-        # Live: a refresh asked for by a list as it was deleted ran on it afterwards; a write through a
+        # Live: a refresh asked for by a list as it was deleted ran on it afterward; a write through a
         # deleted list's item corrupts FontLab's heap without a word
         import types
         proof = self.open("Proof")
