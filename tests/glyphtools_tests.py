@@ -940,6 +940,49 @@ class MarkCodeWriterTests(unittest.TestCase):
         self.assertEqual(ac.mark_texts([rule], {"ccmp": unclosed}, refused=refused), {})
         self.assertEqual(refused, ["ccmp"])
 
+    def script_glyphs(self, mark, base, rule):
+        placed = {mark: {u"_top": (0, 500), u"top": (0, 700)}, base: {u"top": (250, 480)}}
+        glyphs = [Stub(name=name, role=role, checked=True, existing={}, parts=0, placed=lambda name=name: placed[name])
+                  for name, role in ((mark, "mark"), (base, "base"))]
+        return glyphs + [Stub(name=base, role="rule", feature="ccmp", checked=True, line=rule)]
+
+    def test_each_script_keeps_the_code_written_for_it(self):
+        """One block for every script was replaced whole by the next script's: the first script's marks
+        attached no longer."""
+        names = [u"maiek", u"ko", u"ko.less", u"acutecomb", u"a", u"a.alt"]
+        thai = self.script_glyphs(u"maiek", u"ko", u"sub ko' maiek by ko.less;")
+        latin = self.script_glyphs(u"acutecomb", u"a", u"sub a' acutecomb by a.alt;")
+        one = ac.mark_texts(thai, {}, script="thai", names=names)
+        two = dict(one, **ac.mark_texts(latin, one, script="latin", names=names))
+        for tag, rules in (("mark", (u"pos base ko ", u"pos base a ")), ("mkmk", (u"pos mark maiek", u"pos mark acutecomb")),
+                           ("ccmp", (u"sub ko' maiek", u"sub a' acutecomb"))):
+            for rule in rules:
+                self.assertEqual(two[tag].count(rule), 1, (tag, rule))
+        self.assertIn(u"@MC_thai_top", two["mark"])
+        self.assertIn(u"@MC_latin_top", two["mark"])
+        again = dict(two, **ac.mark_texts(thai, two, script="thai", names=names))
+        self.assertEqual(sorted(again["mark"].splitlines()), sorted(two["mark"].splitlines()), "written again: no second copy")
+        if HAVE_FONTTOOLS:
+            self.assertIsNone(fc.check_code(u"languagesystem DFLT dflt;\n" + again["ccmp"] + again["mark"] + again["mkmk"], names))
+
+    def test_an_undivided_block_goes_with_its_own_script_only(self):
+        """A font written by 0.3.1 or earlier has one block, the last script's."""
+        names = [u"maiek", u"ko", u"ko.less", u"acutecomb", u"a", u"a.alt"]
+        thai = self.script_glyphs(u"maiek", u"ko", u"sub ko' maiek by ko.less;")
+        latin = self.script_glyphs(u"acutecomb", u"a", u"sub a' acutecomb by a.alt;")
+        old = ac.mark_texts(thai, {})
+        self.assertIn(u"@MC_top", old["mark"])
+        both = dict(old, **ac.mark_texts(latin, old, script="latin", names=names))
+        self.assertIn(u"pos base ko ", both["mark"], "Thai's, kept")
+        self.assertIn(u"pos base a ", both["mark"])
+        if HAVE_FONTTOOLS:
+            self.assertIsNone(fc.check_code(u"languagesystem DFLT dflt;\n" + both["ccmp"] + both["mark"] + both["mkmk"], names))
+        done = dict(both, **ac.mark_texts(thai, both, script="thai", names=names))
+        self.assertEqual(done["mark"].count(u"pos base ko "), 1, "Thai written again: its undivided block taken out")
+        self.assertNotIn(u"@MC_top", done["mark"])
+        gone = ac.mark_texts(latin, old, script="latin", names=[u"acutecomb", u"a", u"a.alt"])
+        self.assertNotIn(u"pos base ko ", gone["mark"], "a block whose glyphs the font has no longer: taken out")
+
 
 class ReferenceTests(unittest.TestCase):
     def test_a_family_whose_own_font_cannot_be_read_has_nothing(self):

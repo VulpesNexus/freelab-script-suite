@@ -3512,9 +3512,12 @@ def is_reph(name, script=None):
                for part in stem.split(u"_"))
 
 
-def mark_code(glyphs):
+def mark_code(glyphs, script=None):
     """{"mark": [lines], "mkmk": [lines]} attaching the marks to the bases and to each other, from every
-    anchor the glyphs will have (only checked glyphs, and glyphs with anchors of their own)."""
+    anchor the glyphs will have (only checked glyphs, and glyphs with anchors of their own). script: the
+    one they are of, whose name the mark classes bear and whose rules get a lookup of their own, so that
+    its code and another script's never share a class (or a reph both scripts list, one lookup)."""
+    kind = u"%s_" % script if script else u""
     marks = [g for g in glyphs if g.role in ("mark", "reph") and (g.checked or g.existing)]
     bases = [g for g in glyphs if g.role == "base" and (g.checked or g.existing)]
     ligatures = [g for g in glyphs if g.role == "ligature" and (g.checked or g.existing)]
@@ -3525,10 +3528,11 @@ def mark_code(glyphs):
             if name.startswith(u"_"):
                 side = name[1:]
                 classes.setdefault(side, []).append(g.name)
-                lines["mark"].append(u"markClass %s <anchor %d %d> @MC_%s;" % (g.name, x, y, side))
+                lines["mark"].append(u"markClass %s <anchor %d %d> @MC_%s%s;" % (g.name, x, y, kind, side))
+    defined = len(lines["mark"])  # (the classes: before the lookup)
     for g in sorted(bases, key=lambda g: g.name):
         placed = g.placed()
-        attach = [u"<anchor %d %d> mark @MC_%s" % (placed[side][0], placed[side][1], side)
+        attach = [u"<anchor %d %d> mark @MC_%s%s" % (placed[side][0], placed[side][1], kind, side)
                   for side in sorted(classes) if side in placed]
         if attach:
             lines["mark"].append(u"pos base %s %s;" % (g.name, u" ".join(attach)))
@@ -3536,7 +3540,8 @@ def mark_code(glyphs):
         placed = g.placed()
         components = []
         for part in range(1, max(g.parts, 2) + 1):
-            attach = [u"<anchor %d %d> mark @MC_%s" % (placed[u"%s_%d" % (side, part)][0], placed[u"%s_%d" % (side, part)][1], side)
+            attach = [u"<anchor %d %d> mark @MC_%s%s" % (placed[u"%s_%d" % (side, part)][0],
+                                                         placed[u"%s_%d" % (side, part)][1], kind, side)
                       for side in sorted(classes) if side != u"reph" and u"%s_%d" % (side, part) in placed]
             components.append(u" ".join(attach) if attach else u"<anchor NULL>")
         if any(c != u"<anchor NULL>" for c in components):
@@ -3545,10 +3550,14 @@ def mark_code(glyphs):
         if g.role == "reph":
             continue  # nothing attaches to the reph
         placed = g.placed()
-        attach = [u"<anchor %d %d> mark @MC_%s" % (placed[side][0], placed[side][1], side)
+        attach = [u"<anchor %d %d> mark @MC_%s%s" % (placed[side][0], placed[side][1], kind, side)
                   for side in sorted(classes) if side in placed]
         if attach:
             lines["mkmk"].append(u"pos mark %s %s;" % (g.name, u" ".join(attach)))
+    for tag, at in (("mark", defined), ("mkmk", 0)):
+        if script and lines[tag][at:]:
+            name = u"FreeLab_%s_%s" % (tag, script)
+            lines[tag][at:] = [u"lookup %s {" % name] + [u"  %s" % line for line in lines[tag][at:]] + [u"} %s;" % name]
     return lines
 
 
@@ -3584,12 +3593,28 @@ def freelab_feature(tag, old, lines, block=ANCHOR_BLOCK, titles=MARK_FEATURES, f
     return fc.insert_block(text, tag, body, title=titles.get(tag, tag), blank=True) + u"\n"
 
 
-def mark_texts(glyphs, old_texts, fc=None, refused=None):
+def another_scripts_block(text, listed, names, fc):
+    """Whether the undivided block FreeLab wrote before each script had its own (0.3.1 and earlier: one
+    block, the last script's) is another script's than the one listed: it names glyphs of the font
+    (names), none of them among those listed. Such a block stays until its own script is written again."""
+    held = set()
+    for opening in (ANCHOR_BEGIN,) + OLD_ANCHOR_BEGINS:
+        inner = fc.block_text(text or u"", opening % ANCHOR_BLOCK, ANCHOR_END % ANCHOR_BLOCK)
+        held.update(token for token, _, _ in fc.code_tokens(inner or u""))
+    held &= set(names)
+    return bool(held) and not held & set(listed)
+
+
+def mark_texts(glyphs, old_texts, fc=None, refused=None, script=None, names=()):
     """{tag: new code} for mark and mkmk, and the substitutions' features (ccmp, pres) (a feature with
-    nothing of FreeLab's and nothing to add is left out). A feature whose code cannot be read safely
-    (freelab_feature) is left as it is: refused, when given, gets its tag."""
+    nothing of FreeLab's and nothing to add is left out). script: the one the glyphs are of, which has a
+    block of its own (one block for all of them had been replaced whole by the next script's, the first
+    script's marks attached no longer); names: the font's glyphs (another_scripts_block). A feature whose
+    code cannot be read safely (freelab_feature) is left as it is: refused, when given, gets its tag."""
     fc = fc or feature_code()
-    lines = mark_code(glyphs)
+    lines = mark_code(glyphs, script)
+    block = u"%s %s" % (ANCHOR_BLOCK, script) if script else ANCHOR_BLOCK
+    openings = [opening % ANCHOR_BLOCK for opening in (ANCHOR_BEGIN,) + OLD_ANCHOR_BEGINS]
     for rule in glyphs:
         if rule.role == "rule":
             lines.setdefault(rule.feature, [])
@@ -3598,10 +3623,14 @@ def mark_texts(glyphs, old_texts, fc=None, refused=None):
     new = {}
     for tag in CODE_FEATURES:
         old = old_texts.get(tag)
-        if lines.get(tag) or any((opening % ANCHOR_BLOCK) in (old or u"")
-                                 for opening in (ANCHOR_BEGIN,) + OLD_ANCHOR_BEGINS):
+        undivided = any(opening in (old or u"") for opening in openings)
+        if script and undivided and another_scripts_block(old, [g.name for g in glyphs], names, fc):
+            undivided = False
+        if lines.get(tag) or undivided or (ANCHOR_BEGIN % block) in (old or u""):
             try:
-                new[tag] = freelab_feature(tag, old, lines.get(tag, []), fc=fc)
+                if script and undivided:
+                    old = freelab_feature(tag, old, [], fc=fc)
+                new[tag] = freelab_feature(tag, old, lines.get(tag, []), block=block, fc=fc)
             except fc.FeatureCodeUnreadable:
                 if refused is not None:
                     refused.append(tag)
@@ -6528,7 +6557,7 @@ class AnchorPage(object):
                                    u"(freelab_feature_code.py), which it reads and writes code with, is missing or "
                                    u"broken (%s). Reinstall FreeLab; nothing was written." % self.ak.html(exc), "error")
                 return
-            new_texts = mark_texts(self.glyphs, self.texts, fc, refused)
+            new_texts = mark_texts(self.glyphs, self.texts, fc, refused, self.script(), self.names)
             if refused:
                 self.owner.log.add(fc.refused_words(refused), "warning")
         if new_texts:
