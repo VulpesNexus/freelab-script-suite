@@ -3552,42 +3552,43 @@ def mark_code(glyphs):
     return lines
 
 
-def freelab_feature(tag, old, lines, block=ANCHOR_BLOCK, titles=MARK_FEATURES):
-    """A feature's code with FreeLab's block (lines) before its closing line: an older FreeLab block
-    taken out, the rest kept, FontLab's automatic block handed back ("#/> feature")."""
-    import re
+def feature_code():
+    """Feature Code as a module (its main() not run): its reading of feature code by tokens, which the
+    Mark anchors tab writes through, as CJK Spacing and CJK Vertical do. The copy loaded already, else
+    the one beside this script (Auto Kerning's load_sibling)."""
+    held = sys.modules.get("freelab_feature_code")
+    if held is not None and hasattr(held, "insert_block"):
+        return held
+    return load_auto_kerning().load_sibling("freelab_feature_code.py", "freelab_feature_code")
+
+
+def freelab_feature(tag, old, lines, block=ANCHOR_BLOCK, titles=MARK_FEATURES, fc=None):
+    """A feature's code with FreeLab's block (lines) before its closing brace: an older FreeLab block
+    taken out, the rest kept, FontLab's automatic block handed back ("#/> feature"). Read by tokens
+    through Feature Code (fc: its module, feature_code() where none is given): read by lines, a feature
+    on one line, a closing brace after its last rule, or a body with no feature around it had no closing
+    line, and an empty feature with FreeLab's block alone replaced the font's own rules; an end marker
+    after code on its line was missed too. Raises fc.FeatureCodeUnreadable where the code cannot be read
+    safely (markers not in pairs, braces that do not match)."""
+    fc = fc or feature_code()
     begin, end = ANCHOR_BEGIN % block, ANCHOR_END % block
-    begins = [begin] + [old_begin % block for old_begin in OLD_ANCHOR_BEGINS]
-    kept, inside = [], False
-    for line in (old or u"").splitlines():
-        stripped = line.strip()
-        if stripped in begins:
-            inside = True
-            continue
-        if stripped == end:
-            inside = False
-            continue
-        if inside:
-            continue
-        if stripped.startswith(FONTLAB_AUTO):
-            line = line.replace(FONTLAB_AUTO, FONTLAB_HANDED, 1)
-        kept.append(line)
-    closing = None
-    for index in range(len(kept) - 1, -1, -1):
-        if re.match(r"^\s*}\s*%s\s*;" % re.escape(tag), kept[index]):
-            closing = index
-            break
-    if closing is None:
-        kept = [u"feature %s {" % tag, u"# %s" % titles.get(tag, tag), u""]
-        closing = len(kept)
-        kept.append(u"} %s;" % tag)
+    text = old or u""
+    for old_begin in OLD_ANCHOR_BEGINS:
+        text = text.replace(old_begin % block, begin)
+    fc.readable(text, tag)
+    text = fc.handed_back(fc.without_blocks(text, begin, end, tag)).rstrip(u"\r\n")
     body = [begin] + [u"  %s" % line for line in lines] + [end] if lines else []
-    return u"\n".join(kept[:closing] + body + kept[closing:]) + u"\n"
+    if not body and fc.code_tokens(text):
+        fc.readable(text, tag)
+        return text + u"\n"
+    return fc.insert_block(text, tag, body, title=titles.get(tag, tag), blank=True) + u"\n"
 
 
-def mark_texts(glyphs, old_texts):
+def mark_texts(glyphs, old_texts, fc=None, refused=None):
     """{tag: new code} for mark and mkmk, and the substitutions' features (ccmp, pres) (a feature with
-    nothing of FreeLab's and nothing to add is left out)."""
+    nothing of FreeLab's and nothing to add is left out). A feature whose code cannot be read safely
+    (freelab_feature) is left as it is: refused, when given, gets its tag."""
+    fc = fc or feature_code()
     lines = mark_code(glyphs)
     for rule in glyphs:
         if rule.role == "rule":
@@ -3599,7 +3600,11 @@ def mark_texts(glyphs, old_texts):
         old = old_texts.get(tag)
         if lines.get(tag) or any((opening % ANCHOR_BLOCK) in (old or u"")
                                  for opening in (ANCHOR_BEGIN,) + OLD_ANCHOR_BEGINS):
-            new[tag] = freelab_feature(tag, old, lines.get(tag, []))
+            try:
+                new[tag] = freelab_feature(tag, old, lines.get(tag, []), fc=fc)
+            except fc.FeatureCodeUnreadable:
+                if refused is not None:
+                    refused.append(tag)
     return new
 
 
@@ -6512,19 +6517,26 @@ class AnchorPage(object):
         chosen = dict((g.name, g) for g in self.glyphs if g.checked and g.pending())
         if not chosen and not any(g.checked for g in self.glyphs if g.role == "rule"):
             return
-        new_texts = mark_texts(self.glyphs, self.texts) if self.code_box.checked else {}
-        if new_texts:
-            fc = None
+        new_texts, refused = {}, []
+        if self.code_box.checked:
+            # (the code is written through Feature Code's reader, which keeps the font's own rules: without it,
+            # nothing is written)
             try:
                 fc = self.ak.load_sibling("freelab_feature_code.py", "freelab_feature_code")
-            except Exception:
-                pass
-            if fc is not None:
-                problem = fc.check_code(u"languagesystem DFLT dflt;\n" + u"".join(new_texts.get(t, u"") for t in CODE_FEATURES),
-                                        self.names)
-                if problem:
-                    self.owner.log.add(u"The mark code has problems, so nothing was written: %s" % self.ak.html(problem), "error")
-                    return
+            except Exception as exc:
+                self.owner.log.add(u"Glyph Compose cannot read the font's feature code: FreeLab's Feature Code script "
+                                   u"(freelab_feature_code.py), which it reads and writes code with, is missing or "
+                                   u"broken (%s). Reinstall FreeLab; nothing was written." % self.ak.html(exc), "error")
+                return
+            new_texts = mark_texts(self.glyphs, self.texts, fc, refused)
+            if refused:
+                self.owner.log.add(fc.refused_words(refused), "warning")
+        if new_texts:
+            problem = fc.check_code(u"languagesystem DFLT dflt;\n" + u"".join(new_texts.get(t, u"") for t in CODE_FEATURES),
+                                    self.names)
+            if problem:
+                self.owner.log.add(u"The mark code has problems, so nothing was written: %s" % self.ak.html(problem), "error")
+                return
             # (Feature Check: the whole font's code with it, which the block alone does not show)
             changed = dict((t, new_texts[t]) for t in CODE_FEATURES if t in new_texts and new_texts[t] != self.texts.get(t))
             refusal = getattr(self.ak, "feature_code_refusal", lambda *a, **k: None)(package, changed, None, self.names)

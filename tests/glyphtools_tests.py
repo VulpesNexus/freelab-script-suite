@@ -913,6 +913,34 @@ class RenameTests(unittest.TestCase):
         self.assertNotIn(u"base A", texts["mark"])
 
 
+class MarkCodeWriterTests(unittest.TestCase):
+    """The Mark anchors tab writes through Feature Code's reader: the font's own rules are kept however the
+    feature is laid out (read by lines, a feature whose closing brace began no line was made again from
+    nothing, its rules lost)."""
+
+    def test_the_fonts_own_rules_are_kept_however_the_feature_is_laid_out(self):
+        for old in (u"feature ccmp { sub f_i by f i; } ccmp;", u"feature ccmp {\n  sub f_i by f i; } ccmp;\n",
+                    u"sub f_i by f i;\n"):
+            new = ac.freelab_feature("ccmp", old, [u"sub x by y;"])
+            self.assertIn(u"sub f_i by f i;", new, old)
+            self.assertIn(u"  sub x by y;", new, old)
+            self.assertEqual(ac.freelab_feature("ccmp", old, []).strip(), old.strip(), "nothing of FreeLab's to take out")
+
+    def test_an_end_marker_after_code_ends_the_block(self):
+        begin, end = ac.ANCHOR_BEGIN % ac.ANCHOR_BLOCK, ac.ANCHOR_END % ac.ANCHOR_BLOCK
+        old = u"feature ccmp {\n%s\n  sub x by y; %s\n  sub q by r;\n} ccmp;\n" % (begin, end)
+        new = ac.freelab_feature("ccmp", old, [u"sub x by z;"])
+        self.assertIn(u"sub q by r;", new, "the font's rule after the block")
+        self.assertNotIn(u"sub x by y;", new, "the old block taken out")
+
+    def test_code_that_cannot_be_read_is_left_as_it_is(self):
+        rule = Stub(role="rule", feature="ccmp", checked=True, line=u"sub x by y;")
+        refused = []
+        unclosed = u"feature ccmp {\n  lookup A {\n  sub a by b;\n} ccmp;\n"
+        self.assertEqual(ac.mark_texts([rule], {"ccmp": unclosed}, refused=refused), {})
+        self.assertEqual(refused, ["ccmp"])
+
+
 class ReferenceTests(unittest.TestCase):
     def test_a_family_whose_own_font_cannot_be_read_has_nothing(self):
         raw = {"font": None}
