@@ -498,7 +498,8 @@ class Metric(object):
 
     def __init__(self, key, label, now, value, count=None):
         self.key, self.label, self.now, self.value, self.count = key, label, now, value, count
-        self.checked = now is None and value is not None and (count is None or count > 0)
+        self.offered = now is None and value is not None and (count is None or count > 0)  # (not the font's already)
+        self.checked = self.offered
 
 
 def plan_metrics(upm, info, without_height, model=None):
@@ -1879,7 +1880,12 @@ class CJKVerticalDialog(object):
         own_values = own_position_values("vpal", self.texts.get("vpal"), classes, lookups)
         self.kerns = self.plan_kerns(self.char_names, own, own_values) if self.cjk else []
         self.metrics = self.plan_metrics(package) if self.cjk else []
-        for item, on in zip(self.all_rows(), [kept.get(self.row_key(row), row.checked) for row in self.all_rows()]):
+        suggested = [row.checked for row in self.all_rows()]  # (what Restore suggestions puts back: not the ticks kept)
+        # (a metric's kept tick never ticks what the font has by now: the vhea rows just written stayed ticked,
+        # and the next write replaced the values Put back vhea holds with FreeLab's own)
+        for item, on in zip(self.all_rows(), [
+                (row.checked and kept.get(self.row_key(row), True)) if isinstance(row, Metric)
+                else kept.get(self.row_key(row), row.checked) for row in self.all_rows()]):
             item.checked = on
         # (a sample in a writing the font has none of grayed, as CJK Spacing's: image 304)
         offered = self.cj.offered_samples(self.samples, set(self.char_names))
@@ -1893,7 +1899,9 @@ class CJKVerticalDialog(object):
             self.sample.setText(self.samples[index][2])
         self.progress(LIST_STEP)
         self.fill(lambda part: self.progress(LIST_STEP, part, False))
-        self.first_checks = [row.checked for row in self.all_rows()]
+        # (a form the font's own code makes has no tick to put back: as it stands, not the button lit for nothing)
+        self.first_checks = [row.checked if isinstance(row, Form) and row.state == "font" else on
+                             for row, on in zip(self.all_rows(), suggested)]
         self.update_buttons()
         self.status.setText(self.status_text(package, master))
         self.seen_history = ak.history_mark(package)
@@ -2031,11 +2039,14 @@ class CJKVerticalDialog(object):
         return ("metric", row.key)
 
     def current_checks(self):
+        """{row_key: ticked} to keep as the list is read again. A metric the font has already is left out: it
+        is unticked for that, not by hand, and is suggested again once unset (an undo, Put back vhea)."""
         try:
             self.harvest()
         except Exception:
             pass
-        return dict((self.row_key(row), row.checked) for row in self.all_rows())
+        return dict((self.row_key(row), row.checked) for row in self.all_rows()
+                    if not isinstance(row, Metric) or row.offered)
 
     def fill(self, progress=None):
         """The list made from the rows; progress(part), where given, every ROWS_PER_STEP rows, the list not

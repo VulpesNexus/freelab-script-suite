@@ -223,6 +223,12 @@ class OwnCodeTests(unittest.TestCase):
 # <<< FreeLab palt
 } palt;"""
 
+    def test_a_rule_over_several_lines_is_read_whole(self):
+        """Read line by line, a class list broken over two lines was no statement: the font's value was not
+        seen, and FreeLab added a second one, which the compiler refuses."""
+        text = u"feature palt {\n  pos [uni3001\n       uni3002] <0 0 -500 0>;\n} palt;\n"
+        self.assertEqual(sorted(cj.font_positioned("palt", text)), [u"uni3001", u"uni3002"])
+
     def test_the_fonts_own_single_positions_are_found(self):
         self.assertEqual(sorted(cj.font_positioned("palt", self.OLD)), [u"uni3042", u"uni3044", u"uni3046"],
                          "not FreeLab's block, not an undefined class")

@@ -5835,11 +5835,12 @@ class AnchorPage(object):
         for g in self.glyphs:
             if g.role != "rule" and g.name in elsewhere:
                 g.elsewhere = g.checked = True
+        # (what Restore suggestions puts back: not the ticks kept)
+        self.first_checks = dict((g.name, g.checked) for g in self.glyphs)
         if old_key is not None and self.owner.package_key(package) == old_key:  # the same font: checks and moves carry over
             for g in self.glyphs:
                 if g.name in kept:
                     g.checked, g.adjust = kept[g.name][0], kept[g.name][1]
-        self.first_checks = dict((g.name, g.checked) for g in self.glyphs)
         features = package.fgPackage.features
         self.texts = dict((tag, features.get_feature(tag)) for tag in features.keys())
         self.names = [g.name for g in package.fgPackage.glyphs]

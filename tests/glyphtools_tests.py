@@ -1037,6 +1037,26 @@ class AnchorPageTests(unittest.TestCase):
         again.adjust = g.adjust  # (as the refresh carries it)
         self.assertFalse(again.pending(), "nothing more to write")
 
+    def test_restore_suggestions_after_the_list_is_read_again(self):
+        """What Restore suggestions puts back was taken from the ticks kept, not from the suggestions, once
+        the list had been read again: its button grayed out, and the suggestions were gone."""
+        page, _ = self.page({"Regular": {}})
+        nothing = lambda *args, **kwargs: None
+        page.fill = page.select = nothing
+        page.script, page.rules_for = lambda: u"latin", lambda script, ink: []
+        page.scripts, page.model = [u"latin"], {}
+        page.status, page.code_box = Stub(setText=nothing), Stub(checked=False, setChecked=nothing)
+        page.package.mastersCount = 1
+        page.package.fgPackage = Stub(features=Stub(keys=lambda: []), glyphs=[])
+        page.ak.enable, page.ak.i = nothing, lambda text: u"%s" % text
+        self.assertTrue(page.glyphs[0].checked, "suggested")
+        kept, key = {u"a": (False, {"top": [10, 0]})}, page.owner.package_key(page.package)
+        page.read_marks(page.package, True, kept, key)
+        self.assertEqual((page.glyphs[0].checked, page.glyphs[0].adjust), kept[u"a"], "the tick and the move are kept")
+        page.restore()
+        self.assertTrue(page.glyphs[0].checked)
+        self.assertEqual(page.glyphs[0].adjust, {})
+
     def test_the_glyphs_given_anchors_are_recorded_before_the_write(self):
         """Items 139 and 140: the step records the glyphs it gave anchors (i, j, ...), which had no state of
         their own before it; undoing it made FontLab print "We have a problem with the component 'dotlessi'
@@ -3697,7 +3717,7 @@ class CellWalkTests(unittest.TestCase):
                 self.assertFalse(any(u"gaps closed" in cell or u"gap closed" in cell for _, cell, _ in rows))
         self.assertEqual(len(seen), 17, "every kind of note was written by some row: %s" % sorted(seen))
 
-    def test_the_exact_rows_of_the_owners_report(self):
+    def test_the_exact_rows_of_the_report(self):
         rows = dict((recipe.char, cell) for recipe, cell, _ in self.rows(True) if not recipe.missing)
         a_dieresis_macron, a_dot_macron = ac.unichr_(0x01DE), ac.unichr_(0x01E0)
         self.assertTrue(rows[a_dieresis_macron].startswith(u"A + dieresis + macron ("), rows[a_dieresis_macron])
@@ -5501,7 +5521,7 @@ class DiacriticsThemeTests(unittest.TestCase):
         self.assertEqual(calls, [("strip", True), ("update", "editor"), ("references",), ("update", "anchors")])
 
 
-class OwnerReportNovember15Tests(unittest.TestCase):
+class ReportOfNovember15Tests(unittest.TestCase):
     """The Glyph Compose report of 2026-11-15, on Noto Sans: compacting by no more than needed, a
     letter's own descender not counted against its diacritics, the rows of glyphs placed by hand following
     what was set, the captions and sections, the check box beside the preview, and the Mark anchors tab's
@@ -5626,7 +5646,7 @@ class OwnerReportNovember15Tests(unittest.TestCase):
         self.assertTrue(recipe.checked)
         self.assertTrue(recipe.notes[0].endswith(ac.TOO_TALL_NOTE))
 
-    def test_the_sections_are_named_as_the_owner_asked(self):
+    def test_the_sections_are_named_as_asked(self):
         existing = one_mark(0x00F3, "o", "acute", "above", "acute")
         existing.existing = u"oacute"
         moved = one_mark(0x00F2, "o", "grave", "above", "acute")
@@ -5722,7 +5742,7 @@ class OwnerReportNovember15Tests(unittest.TestCase):
                          "a dotted circle only with no letter at all")
 
 
-class OwnerReportNovember16Tests(unittest.TestCase):
+class ReportOfNovember16Tests(unittest.TestCase):
     """The checks of 2026-11-16 evening on Glyph Compose's Diacritics tab."""
 
     def test_check_all_and_check_none_say_how_many(self):
@@ -5930,7 +5950,7 @@ class OwnerReportNovember16Tests(unittest.TestCase):
         self.assertEqual(len(opened), 1)
 
 
-class OwnerReportNovember17Tests(unittest.TestCase):
+class ReportOfNovember17Tests(unittest.TestCase):
     """The review of 2026-11-17 on 07LightNovelPOP, a CID-keyed font (Adobe-Japan1): its cmap
     maps U+00C0 to cid00164 and U+0306 to cid00130, glyphs of its collection never drawn."""
 

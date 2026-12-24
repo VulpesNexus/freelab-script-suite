@@ -242,6 +242,12 @@ class PlanTests(unittest.TestCase):
         self.assertTrue(forms["uni3041"].checked)
         self.assertEqual(cv.form_rules([forms["uni3041"]]), [u"sub uni3041 by uni3041.vert;"])
 
+    def test_the_fonts_own_rules_over_several_lines_are_read(self):
+        vert = u"feature vert {\n  sub [uni3001\n       uni3002] by [uni3001.vert\n       uni3002.vert];\n} vert;\n"
+        self.assertEqual(cv.own_substitutions("vert", vert), {u"uni3001": u"uni3001.vert", u"uni3002": u"uni3002.vert"})
+        vkrn = u"feature vkrn {\n  pos [uni3042 uni3044]\n      [uni3046] -20;\n} vkrn;\n"
+        self.assertEqual(cv.own_pairs("vkrn", vkrn), set([(u"uni3042", u"uni3046"), (u"uni3044", u"uni3046")]))
+
     def test_the_fonts_own_code_is_left_alone(self):
         forms = self.plan(own={"uni300C": "uniFE41"})
         self.assertEqual(forms["uni300C"].state, "font")
@@ -1113,6 +1119,36 @@ class FakeQtTests(unittest.TestCase):
         self.assertIn(u"glyph, why = self.build_form_safely(package, form)", source,
                       "the write builds each form through it, and goes on to the next")
 
+    def listed(self, codes):
+        """A dialog that has read a font of these characters, the parts that need Qt left out."""
+        model = dict(MODEL, vert=dict(MODEL["vert"], **{"U+2015": {"fonts": 90, "agree": 0.9, "how": "rotated",
+                                                                    "move": [0.0, 0.0]}}))
+        glyphs = [self.Glyph(u"uni%04X" % code, {"Regular": self.Layer(1000.0)}) for code in codes]
+        package = self.Package(glyphs, masters=("Regular",))
+        package.fgPackage.glyphs = [type("Fg", (), {"name": glyph.name, "unicodes": [code]})()
+                                    for glyph, code in zip(glyphs, codes)]
+        package.fgPackage.features = StaleCodeTests.Features({})
+        package.tfn = u"Fake Sans"
+        dialog = self.dialog(package)
+        dialog.model, dialog.cj = model, cv.spacing()
+        dialog.boxes, dialog.busy, dialog.holding = {}, False, False
+        widget = ProgressTests.Widget
+        dialog.status, dialog.sample, dialog.sample_box = widget(), widget(), widget()
+        dialog.tree = type("Tree", (), {"blockSignals": lambda self, on: None, "clear": lambda self: None})()
+        dialog.samples = [(u"ja", u"Japanese", cv.SAMPLE_JA)]
+        dialog.ak = type("Ak", (), dict(b=staticmethod(lambda t: u"%s" % t), i=staticmethod(lambda t: u"%s" % t),
+                                        joined=staticmethod(lambda items: u", ".join(items)),
+                                        history_mark=staticmethod(lambda p: None),
+                                        font_named=staticmethod(lambda name, master=None, masters=1:
+                                                                u"%s, master %s" % (name, master))))
+        for name in ("show_font_parts", "fill", "update_buttons", "update_put_back", "draw_previews", "progress"):
+            setattr(dialog, name, lambda *args, **kwargs: None)
+        dialog.current_checks = lambda: {}
+        dialog.current_font = lambda: package
+        dialog.font_classes = lambda package, features: {}
+        dialog.read_font()
+        return dialog
+
     def test_a_font_without_cjk_glyphs_is_offered_nothing(self):
         """The review, of Noto Sans: "The CJK spacing section is aware that the font contains no such glyphs,
         but the CJK vertical section disagrees because of some punctuation marks". Its em-wide HORIZONTAL
@@ -1122,45 +1158,59 @@ class FakeQtTests(unittest.TestCase):
         self.assertFalse(cv.has_cjk([0x41, 0x2015, 0x2014, 0x201C, 0x0416, 0x03BC]))
         for code in (0x3001, 0x304B, 0x30AB, 0x3105, 0x4E00, 0xAC00, 0xFE41, 0xFF08, 0x20BB7):
             self.assertTrue(cv.has_cjk([0x41, code]), hex(code))
-        model = dict(MODEL, vert=dict(MODEL["vert"], **{"U+2015": {"fonts": 90, "agree": 0.9, "how": "rotated",
-                                                                    "move": [0.0, 0.0]}}))
-
-        def listed(codes):
-            glyphs = [self.Glyph(u"uni%04X" % code, {"Regular": self.Layer(1000.0)}) for code in codes]
-            package = self.Package(glyphs, masters=("Regular",))
-            package.fgPackage.glyphs = [type("Fg", (), {"name": glyph.name, "unicodes": [code]})()
-                                        for glyph, code in zip(glyphs, codes)]
-            package.fgPackage.features = StaleCodeTests.Features({})
-            package.tfn = u"Fake Sans"
-            dialog = self.dialog(package)
-            dialog.model, dialog.cj = model, cv.spacing()
-            dialog.boxes, dialog.busy, dialog.holding = {}, False, False
-            widget = ProgressTests.Widget
-            dialog.status, dialog.sample, dialog.sample_box = widget(), widget(), widget()
-            dialog.tree = type("Tree", (), {"blockSignals": lambda self, on: None, "clear": lambda self: None})()
-            dialog.samples = [(u"ja", u"Japanese", cv.SAMPLE_JA)]
-            dialog.ak = type("Ak", (), dict(b=staticmethod(lambda t: u"%s" % t), i=staticmethod(lambda t: u"%s" % t),
-                                            joined=staticmethod(lambda items: u", ".join(items)),
-                                            history_mark=staticmethod(lambda p: None),
-                                            font_named=staticmethod(lambda name, master=None, masters=1:
-                                                                    u"%s, master %s" % (name, master))))
-            for name in ("show_font_parts", "fill", "update_buttons", "update_put_back", "draw_previews", "progress"):
-                setattr(dialog, name, lambda *args, **kwargs: None)
-            dialog.current_checks = lambda: {}
-            dialog.current_font = lambda: package
-            dialog.font_classes = lambda package, features: {}
-            dialog.read_font()
-            return dialog
-
-        latin = listed([0x41, 0x2015])
+        latin = self.listed([0x41, 0x2015])
         self.assertEqual((latin.forms, latin.trims, latin.turned, latin.kerns, latin.metrics), ([], [], [], [], []))
         # (the font line first, as every window's: ak.font_named, images 223 and 238)
         self.assertEqual(latin.status.text, u"Fake Sans, master Regular. No kana, Hangul, ideographs, or CJK "
                                             u"punctuation: not a CJK font, nothing to add for vertical text.")
-        cjk = listed([0x41, 0x2015, 0x300C])
+        cjk = self.listed([0x41, 0x2015, 0x300C])
         self.assertEqual(sorted(f.name for f in cjk.forms), [u"uni2015", u"uni300C"], "a CJK font's dash turns")
         self.assertTrue(cjk.metrics)
         self.assertNotIn(u"not a CJK font", cjk.status.text)
+
+    def test_a_metric_the_font_has_comes_back_unticked(self):
+        """The ticks kept as the list is read again ticked the vhea rows just written: the write button
+        stayed usable, and a second write replaced the values Put back vhea holds with FreeLab's own."""
+        dialog = self.listed([0x41, 0x3042, 0x300C])
+        del dialog.current_checks  # (the dialog's own)
+        info = dialog.package.fgPackage.info = type("Info", (), dict((field, None) for _, field, _ in cv.VHEA_FIELDS))()
+
+        def vhea():
+            return [row.checked for row in dialog.metrics if row.key != "advance_height"]
+
+        self.assertEqual(vhea(), [True] * 3)
+        for _, field, _ in cv.VHEA_FIELDS:
+            setattr(info, field, 500.0)
+        dialog.read_font()
+        self.assertEqual(vhea(), [False] * 3, "the font has them")
+        self.assertTrue(dialog.forms and all(form.checked for form in dialog.forms), "the other rows keep their ticks")
+        for _, field, _ in cv.VHEA_FIELDS:
+            setattr(info, field, None)
+        dialog.read_font()
+        self.assertEqual(vhea(), [True] * 3, "unset again (Put back vhea): suggested as at first")
+        for row in dialog.metrics:
+            row.checked = False
+        dialog.read_font()
+        self.assertEqual(vhea(), [False] * 3, "unticked by hand: kept")
+
+    def test_restore_suggestions_after_the_list_is_read_again(self):
+        """What Restore suggestions puts back was taken from the ticks kept, not from the suggestions, once
+        the list had been read again: its button grayed out, and the suggestions were gone."""
+        dialog = self.listed([0x41, 0x3042, 0x300C])
+        del dialog.current_checks
+        suggested = [row.checked for row in dialog.all_rows()]
+        self.assertTrue(dialog.forms and dialog.forms[0].checked)
+        dialog.forms[0].checked = False
+        dialog.read_font()
+        self.assertFalse(dialog.forms[0].checked, "the tick taken off is kept off")
+        self.assertEqual(dialog.first_checks, suggested)
+        # (a form the font's own code makes by now has no tick: nothing of it to put back)
+        dialog = self.listed([0x41, 0x3042, 0x300C, 0xFE41])
+        del dialog.current_checks
+        dialog.package.fgPackage.features.texts["vert"] = u"feature vert {\n  sub uni300C by uniFE41;\n} vert;\n"
+        dialog.read_font()
+        self.assertEqual([form.state for form in dialog.forms], ["font"])
+        self.assertEqual([row.checked for row in dialog.all_rows()], dialog.first_checks)
 
     def test_advance_heights_only_where_none(self):
         set_one = self.Layer()

@@ -824,8 +824,9 @@ def code_lookups(text):
 
 def feature_statements(tag, text, lookups=None, begin=BEGIN, end=END, depth=0):
     """The statements of a feature's own code (outside FreeLab's block, begin and end % tag), each with
-    what opens a block before it on its line taken off (lookup X { sub a by b;), and a lookup the code
-    names (lookup X;), defined there or in the prefix (lookups: {name: body}), read as its rules."""
+    what opens a block before it taken off (lookup X { sub a by b;), and a lookup the code names (lookup
+    X;), defined there or in the prefix (lookups: {name: body}), read as its rules. A statement ends at its
+    semicolon, not with its line: read by lines, a class list broken over two was no rule of the font's."""
     first, last = begin % tag, end % tag
     known = dict(lookups or {})
     known.update(code_lookups(text))
@@ -835,15 +836,14 @@ def feature_statements(tag, text, lookups=None, begin=BEGIN, end=END, depth=0):
         text = feature_code_or_none().without_blocks(text, first, last, tag, strict=False)
     except Exception:
         pass  # (no Feature Code beside it: the text whole)
-    for line in (text or u"").splitlines():
-        for statement in without_comments(line).split(u";"):
-            statement = statement.split(u"{")[-1].split(u"}")[-1]
-            use = LOOKUP_USE.match(statement)
-            if use and use.group(1) in known and depth < 4:
-                for inner in feature_statements(tag, known[use.group(1)], known, begin, end, depth + 1):
-                    yield inner
-                continue
-            yield statement
+    for statement in without_comments(text).split(u";"):
+        statement = statement.split(u"{")[-1].split(u"}")[-1]
+        use = LOOKUP_USE.match(statement)
+        if use and use.group(1) in known and depth < 4:
+            for inner in feature_statements(tag, known[use.group(1)], known, begin, end, depth + 1):
+                yield inner
+            continue
+        yield statement
 
 
 def single_positions(tag, text, classes=None, lookups=None, begin=BEGIN, end=END):

@@ -732,6 +732,30 @@ class SetTests(unittest.TestCase):
         self.assertEqual(fc.story(u"a", single), "single")
         self.assertEqual(fc.set_features(info, {})[0].name, u"Single-story a and g")
 
+    def test_alternates_are_found_by_statements(self):
+        """aalt left out a font's own feature whose rules used a class written with spaces, or stood on the
+        feature's line."""
+        for code in (u"sub [a b] by [a.sc b.sc];", u"feature smcp { sub a by a.sc; } smcp;", u"sub @a by @b;",
+                     u"sub a from [a.1 a.2];", u"feature smcp {\n  sub [a\n  b] by [a.sc\n  b.sc];\n} smcp;"):
+            self.assertTrue(fc.has_alternates(code), code)
+        for code in (u"sub f i by f_i;", u"sub a b' by b.x;", u"sub [a b]' c by [x y];", u"# sub a by b;", u"",
+                     None, u"sub [a b by c;", u"sub by x;"):  # (the last two malformed: read as none, never raising)
+            self.assertFalse(fc.has_alternates(code), code)
+
+    def test_a_set_is_not_named_after_the_replacement_character(self):
+        """FontLab's Python 2.7 has no character past U+FFFF: a set of one was named "Alternate replacement
+        character", which the font would show."""
+        info = fc.FontInfo(["u1D400", "u1D400.ss01"], {"u1D400": 0x1D400})
+        name = [f.name for f in fc.form_features(info, {})[0] if f.tag == "ss01"][0]
+        self.assertNotIn(u"replacement", name)
+        info.char_of = lambda name: u"\N{REPLACEMENT CHARACTER}"  # (as on FontLab's, whatever Python runs this)
+        self.assertEqual(fc.suggest_set_name(info, [(u"u1D400", u"u1D400.ss01")]), u"Alternates")
+
+    def test_the_fonts_own_set_name_with_a_hexadecimal_language(self):
+        for language in (u"0x409", u"1033"):
+            code = u'feature ss01 { featureNames { name 3 1 %s "Alt a"; }; } ss01;' % language
+            self.assertEqual(fc.hand_name(code), u"Alt a", language)
+
     def test_hand_name_and_escapes(self):
         text = u'feature ss01 {\n  featureNames { name "Round a"; };\n  sub a by a.ss01;\n} ss01;\n'
         feature = fc.set_features(make_info([u"a.ss01"]), {"ss01": text})[0]

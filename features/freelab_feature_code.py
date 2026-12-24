@@ -77,7 +77,8 @@ DESIGN_VARIANT = re.compile(r"^(?P<base>[^.]+)\.(?P<design>(?:ss|cv)[0-9]{2}|sal
 
 def unichr_(code):
     """A code point's character; the replacement character past U+FFFF on a narrow Python 2 (FontLab
-    7's), which has none of them as one character (no letter is that far up in the blocks used here)."""
+    7's), which has none of them as one character (no letter is that far up in the blocks used here; a
+    stylistic set may be of any glyph, and suggest_set_name leaves such a character out)."""
     try:
         return unichr(code)  # noqa: F821 (Python 2)
     except NameError:
@@ -2076,7 +2077,8 @@ def suggest_set_name(info, pairs):
     chars = []
     for source, _ in pairs:
         char = info.char_of(source)
-        letter = base_letter(char) if char else None
+        # (a character past U+FFFF is the replacement character on FontLab's Python, unichr_: no name from it)
+        letter = base_letter(char) if char and char != u"\N{REPLACEMENT CHARACTER}" else None
         if letter and letter not in chars:
             chars.append(letter)
     if not chars:
@@ -2107,7 +2109,8 @@ def suggest_set_name(info, pairs):
 def hand_name(text):
     """The name the font's own code (outside FreeLab's block) gives a set, or None."""
     kept = strip_block(text, FORMS)
-    match = re.search(r'(?:featureNames|FeatUILabelNameID)\s*\{[^}]*?name\s+(?:[0-9]+\s+)*"([^"]*)"', kept or u"")
+    match = re.search(r'(?:featureNames|FeatUILabelNameID)\s*\{[^}]*?name\s+(?:(?:0[xX][0-9A-Fa-f]+|[0-9]+)\s+)*"([^"]*)"',
+                      kept or u"")
     return match.group(1) if match else None
 
 
@@ -2132,12 +2135,25 @@ def set_features(info, texts):
 
 # -- Access All Alternates --------------------------------------------------------------
 
-ALTERNATE_CODE = re.compile(r"^\s*sub(?:stitute)?\s+\S+\s+(?:by|from)\s+\S", re.M)
-
-
 def has_alternates(text):
-    """Whether a feature's code substitutes a glyph (or a class) by another, or from a set."""
-    return bool(text and ALTERNATE_CODE.search(text))
+    """Whether a feature's code substitutes a glyph (or a class) by another, or from a set: read by
+    statements, wherever they stand (read by lines, with one word before "by", a class written with
+    spaces, sub [a b] by [a.sc b.sc];, and a feature on one line were missed, and aalt left the feature
+    out). A ligature (several glyphs before "by") and a contextual rule (a marked glyph) are neither."""
+    statement = []
+    for token, _, _ in code_tokens(text):
+        if token in (u";", u"{", u"}"):
+            if statement and statement[0] in (u"sub", u"substitute"):
+                words = u" ".join(statement[1:]).replace(u"[", u" [ ").replace(u"]", u" ] ").split()
+                at = next((i for i, word in enumerate(words) if word in (u"by", u"from")), None)
+                if at is not None and at + 1 < len(words) and u"'" not in u"".join(words[:at]):
+                    source = words[:at]
+                    if len(source) == 1 or (source[:1] == [u"["] and source[-1] == u"]" and source.count(u"]") == 1):
+                        return True
+            statement = []
+        else:
+            statement.append(token)
+    return False
 
 
 def aalt_feature(info, texts, made):
