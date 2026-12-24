@@ -2121,12 +2121,15 @@ def fea_unstring(text):
 
 def edited_name(info, text):
     """The name FreeLab's own block gives a set, where it is not the one FreeLab suggested for the
-    substitutions the block holds: a name typed by hand, which the font's code alone keeps. Else None."""
+    substitutions the block holds: a name typed by hand, which the font's code alone keeps. Else None. One
+    of a "replacement character" is no typed name: FreeLab up to 0.3.1 suggested it for glyphs past U+FFFF."""
     block = block_text(text, BEGIN % FORMS, END % FORMS)
     match = re.search(r'(?:featureNames|FeatUILabelNameID)\s*\{[^}]*?name\s+"([^"]*)"', block or u"")
     if match is None:
         return None
     name = fea_unstring(match.group(1))
+    if name.startswith(u"Alternate ") and u"replacement character" in name:
+        return None
     written = re.findall(r"\bsub\s+([^\s;]+)\s+by\s+([^\s;]+)\s*;", block)
     return name if name.strip() and name != suggest_set_name(info, written) else None
 

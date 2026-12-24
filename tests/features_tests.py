@@ -773,6 +773,16 @@ class SetTests(unittest.TestCase):
         more = fc.FontInfo(["a", "b", "c", "a.ss01", "b.ss01", "c.ss01"], {"a": 0x61, "b": 0x62, "c": 0x63})
         self.assertEqual(sets(more, suggested).name, u"Alternate a, b, and c", "FreeLab's own suggestion follows the glyphs")
 
+    def test_a_name_0_3_1_suggested_past_the_bmp_is_not_taken_for_a_typed_one(self):
+        """Read back as typed, *Alternate replacement character* stayed in the font for good."""
+        info = fc.FontInfo(["g1", "g1.ss01"], {"g1": 0x10330})
+        sets = lambda texts: [f for f in fc.form_features(info, texts)[0] if f.tag == "ss01"][0]
+        first = sets({})
+        suggested = first.name
+        for name in (u"Alternate replacement character", u"Alternate a and replacement character"):
+            first.name = name
+            self.assertEqual(sets(fc.forms_texts([first], {})).name, suggested)
+
     def test_hand_name_and_escapes(self):
         text = u'feature ss01 {\n  featureNames { name "Round a"; };\n  sub a by a.ss01;\n} ss01;\n'
         feature = fc.set_features(make_info([u"a.ss01"]), {"ss01": text})[0]
