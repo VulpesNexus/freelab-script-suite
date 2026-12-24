@@ -33,7 +33,7 @@ def curve(kinds=(u"on", u"off", u"off", u"curve")):
 
 
 def shape(*contours, **kwargs):
-    return fa.structure_of(list(contours), kwargs.get("components", ()), kwargs.get("anchors", ()))
+    return fa.structure_of(list(contours), kwargs.get("components", ()), kwargs.get("anchors", ()), kwargs.get("closed", ()))
 
 
 def source(label, glyphs, shapes=None, key=None, info=None, kerning=None, features=None, style=None):
@@ -219,6 +219,27 @@ class GlyphSetTests(unittest.TestCase):
         same = source(u"Bold", [(u"A", [0x41]), (u"B", [])])
         self.assertEqual(fa.glyph_sets_line(fa.audit_glyph_sets([regular, same]), [regular, same]),
                          u"The <b>2 sources</b> have the same <b>2 glyphs</b>, with the same code points.")
+
+
+class OpenContourTests(unittest.TestCase):
+    def test_a_contour_open_in_one_source_does_not_match(self):
+        """It was counted as matching: only the nodes were read."""
+        class Contour(object):
+            def __init__(self, closed):
+                self.closed = closed
+
+            def nodes(self):
+                return [type("Node", (), {"x": x, "y": y, "type": u"on"})() for x, y in ((0, 0), (100, 0), (100, 100))]
+
+        def structure(closed):
+            shape = type("Shape", (), {"isComponent": False, "contours": [Contour(closed)]})()
+            data = fcmp.read_layer(u"x", [], type("Layer", (), {"shapes": [shape], "anchors": [], "advanceWidth": 100})())
+            data = data.scaled(2.0).renamed({u"a": u"b"})
+            return fa.structure_of(data.contours, data.components, data.anchors, data.closed)
+
+        self.assertEqual(fa.compare_structures(structure(True), structure(False), u"Regular", u"Bold"),
+                         ("open", u"contour 1: open in Bold, closed in Regular"))
+        self.assertIsNone(fa.compare_structures(structure(False), structure(False), u"Regular", u"Bold"))
 
 
 class CompatibilityTests(unittest.TestCase):

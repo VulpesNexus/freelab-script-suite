@@ -547,8 +547,9 @@ NODE_KINDS = {u"on": u"o", u"line": u"o", u"move": u"o", u"curve": u"c", u"qcurv
               u"offcurve": u"x"}
 KIND_NAMES = {u"o": u"on", u"c": u"curve", u"q": u"qcurve", u"x": u"off"}
 # The kinds of difference, in the order they are looked for (the first found is the glyph's)
-COMPAT_KINDS = ("contours", "components", "nodes", "types", "direction", "anchors", "unread")
+COMPAT_KINDS = ("contours", "components", "open", "nodes", "types", "direction", "anchors", "unread")
 COMPAT_GROUPS = {"contours": u"Contour counts differ", "components": u"Components differ",
+                 "open": u"Contours open in one source",
                  "nodes": u"Node counts differ", "types": u"Node types differ",
                  "direction": u"Contour directions differ", "anchors": u"Anchors differ",
                  "unread": u"Could not be read"}
@@ -573,21 +574,23 @@ def direction(points):
 
 class Structure(object):
     """A glyph's layer as interpolation looks at it: contours [(node kinds, one letter a node: o on, c
-    curve, q qcurve, x off), direction)], components [glyph names, in order], anchors [names, sorted]."""
+    curve, q qcurve, x off), direction)], closed [whether each contour is, empty: not known], components
+    [glyph names, in order], anchors [names, sorted]."""
 
-    def __init__(self, contours=(), components=(), anchors=()):
+    def __init__(self, contours=(), components=(), anchors=(), closed=()):
         self.contours = [(u"%s" % kinds, int(turn)) for kinds, turn in contours]
+        self.closed = [bool(one) for one in closed or ()]
         self.components = [u"%s" % name for name in components]
         self.anchors = sorted(u"%s" % name for name in anchors)
 
 
-def structure_of(contours, components=(), anchors=()):
+def structure_of(contours, components=(), anchors=(), closed=()):
     """The Structure of a layer read as Font Compare reads it: contours [[(x, y, type)]], components
-    [(glyph name, matrix)] or [glyph name], anchors [(name, x, y)] or [name]."""
+    [(glyph name, matrix)] or [glyph name], anchors [(name, x, y)] or [name], closed [a truth a contour]."""
     shaped = [(u"".join(node_kind(p[2] if len(p) > 2 else u"on") for p in c), direction(c)) for c in contours]
     names = [c[0] if isinstance(c, (tuple, list)) else c for c in components]
     pins = [a[0] if isinstance(a, (tuple, list)) else a for a in anchors]
-    return Structure(shaped, names, pins)
+    return Structure(shaped, names, pins, closed)
 
 
 def compare_structures(a, b, label_a, label_b):
@@ -600,6 +603,10 @@ def compare_structures(a, b, label_a, label_b):
             return "components", u"components in another order in %s" % label_b
         return "components", u"components %s in %s, %s in %s" % (
             u", ".join(a.components) or u"none", label_a, u", ".join(b.components) or u"none", label_b)
+    for number, (closed_a, closed_b) in enumerate(zip(a.closed, b.closed), 1):
+        if closed_a != closed_b:
+            return "open", u"contour %d: open in %s, closed in %s" % (
+                number, label_b if closed_a else label_a, label_a if closed_a else label_b)
     for number, ((kinds_a, _), (kinds_b, _)) in enumerate(zip(a.contours, b.contours), 1):
         if len(kinds_a) != len(kinds_b):
             return "nodes", u"contour %d: %s in %s, %d in %s" % (number, counted(len(kinds_a), u"node"), label_a,
@@ -691,7 +698,7 @@ def compatibility_line(report):
     if not total:
         return u"No glyph is in two sources: there is nothing to compare."
     good = len(report.compatible())
-    return (u"%s match in structure (contours, nodes, components, and anchors). That is needed for them to "
+    return (u"%s match in structure (contours, open contours, nodes, components, and anchors). That is needed for them to "
             u"interpolate, but does not promise it: start points, contour order, and shapes are not compared."
             % bold(u"%s of %s" % (grouped(good), counted(total, u"glyph"))))
 
@@ -1242,7 +1249,7 @@ class FontLabCalls(object):
         data = self.fcmp.read_layer(name, [], layer)
         if data is None:
             return None
-        return structure_of(data.contours, data.components, data.anchors)
+        return structure_of(data.contours, data.components, data.anchors, data.closed)
 
     def kerning(self, package, master):
         """Proven: flPackage.kerning(master), read through the shared module's FontKerning (its items, and

@@ -597,14 +597,16 @@ def same_nodes(contours_a, contours_b, threshold):
 class GlyphData(object):
     """A glyph's layer as compared: its code points, advance width, the ink's left and right (its
     components' too; None: no ink), its own contours [[(x, y, type)]], components [(glyph name,
-    (xx, xy, yx, yy, dx, dy))], and anchors [(name, x, y)]."""
+    (xx, xy, yx, yy, dx, dy))], and anchors [(name, x, y)]. closed: whether each contour is (None: not
+    read; Family Audit compares it, these outlines being compared as drawn, which fills them alike)."""
 
-    def __init__(self, name, codes=(), advance=0.0, ink=None, contours=(), components=(), anchors=()):
+    def __init__(self, name, codes=(), advance=0.0, ink=None, contours=(), components=(), anchors=(), closed=None):
         self.name, self.codes = name, list(codes)
         self.advance, self.ink = float(advance), ink
         self.contours = [list(c) for c in contours]
         self.components = list(components)
         self.anchors = list(anchors)
+        self.closed = closed
 
     def scaled(self, factor):
         """The glyph at another em (factor: the other font's units per em over this one's)."""
@@ -615,14 +617,15 @@ class GlyphData(object):
         contours = [[(p[0] * s, p[1] * s) + tuple(p[2:]) for p in c] for c in self.contours]
         components = [(name, m[:4] + (m[4] * s, m[5] * s)) for name, m in self.components]
         anchors = [(name, x * s, y * s) for name, x, y in self.anchors]
-        return GlyphData(self.name, self.codes, self.advance * s, ink, contours, components, anchors)
+        return GlyphData(self.name, self.codes, self.advance * s, ink, contours, components, anchors, self.closed)
 
     def renamed(self, names):
         """Its components named as the other font names their glyphs (names: this font's to the other's)."""
         if not names:
             return self
         components = [(names.get(name, name), m) for name, m in self.components]
-        return GlyphData(self.name, self.codes, self.advance, self.ink, self.contours, components, self.anchors)
+        return GlyphData(self.name, self.codes, self.advance, self.ink, self.contours, components, self.anchors,
+                         self.closed)
 
 
 class Difference(object):
@@ -1237,7 +1240,7 @@ def anchor_points(layer):
 
 def read_layer(name, codes, layer):
     """A layer's GlyphData (its ink not yet measured), or None when it cannot be read."""
-    contours, components = [], []
+    contours, components, closed = [], [], []
     try:
         shapes = list(layer.shapes)
     except Exception:
@@ -1264,11 +1267,15 @@ def read_layer(name, codes, layer):
                 x, y = float(node.x), float(node.y)
                 nodes.append((a * x + c * y + dx, b * x + d * y + dy, u"%s" % node.type))
             contours.append(nodes)
+            try:
+                closed.append(bool(contour.closed))
+            except Exception:
+                closed.append(True)
     try:
         advance = float(layer.advanceWidth)
     except Exception:
         advance = 0.0
-    return GlyphData(name, codes, advance, None, contours, components, anchor_points(layer))
+    return GlyphData(name, codes, advance, None, contours, components, anchor_points(layer), closed)
 
 
 # ---------------------------------------------------------------------------
