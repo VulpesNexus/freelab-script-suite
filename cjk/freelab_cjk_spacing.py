@@ -574,7 +574,7 @@ def feature_code_or_none():
 
 # What CJK Spacing and CJK Vertical call of Feature Code's reader: a script without one of them is unavailable
 READER_API = ("readable", "without_blocks", "handed_back", "code_tokens", "insert_block", "block_text",
-              "feature_bounds")
+              "feature_bounds", "undated")
 
 
 FEATURE_CODE_ERROR = []  # (the last failure to load Feature Code's reader)
@@ -872,9 +872,10 @@ def font_positioned(tag, text, classes=None, lookups=None, begin=BEGIN, end=END)
 
 
 def read_prefix(features):
-    """The font's feature prefix (its classes and lookups, which the features name), or None unread."""
+    """The font's feature prefix (its classes and lookups, which the features name), without the time FontLab may
+    put in it (Feature Code's undated), or None unread."""
     try:
-        return features.get_prefix()
+        return feature_code().undated(features.get_prefix())
     except Exception:
         return None
 

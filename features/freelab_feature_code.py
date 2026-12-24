@@ -262,6 +262,13 @@ def same_code(a, b):
     return tokens(a) == tokens(b)
 
 
+def undated(prefix):
+    """A feature prefix without the time in FontLab's heading. FontLab makes up the prefix of a font with no feature
+    code anew at each read, the minute in it ("# Generated on: 2026-12-24 22:2"): a minute after the code was read, it
+    was taken for an edit made since, and nothing was written (live, 2026-12-24)."""
+    return re.sub(u"(?m)^# Generated on:.*$", u"", prefix)
+
+
 def comment_tokens(text):
     """[(comment, start, end)] of feature code's comments, each stripped, wherever it stands on its line."""
     return [(token.strip(), start, end) for token, start, end in fea_tokens(text) if token.startswith(u"#")]
@@ -6072,7 +6079,7 @@ class FeatureCodeDialog(object):
         except Exception:
             prefix_now = self.prefix
         keys = features.keys()
-        return prefix_now != self.prefix or \
+        return undated(prefix_now) != undated(self.prefix) or \
             any((features.get_feature(tag) if tag in keys else None) != self.texts.get(tag) for tag in tags)
 
     def write(self):

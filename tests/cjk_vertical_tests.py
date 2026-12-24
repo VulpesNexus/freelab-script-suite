@@ -1339,6 +1339,17 @@ class StaleCodeTests(unittest.TestCase):
         self.refused(features)
         self.assertIn(u"(prefix)", self.logged[0][1])
 
+    def test_a_minute_gone_by_is_no_edit(self):
+        # (the heading of a prefix FontLab makes up has the minute in it: live, 2026-12-24)
+        made_up = u"###\n# Generated on: 2026-12-24 22:%d\n#> languagesystem\nlanguagesystem DFLT dflt;\n#< languagesystem\n"
+        dialog, features = self.make({}, prefix=made_up % 2)
+        dialog.prefix = cv.read_prefix(features)
+        features.prefix = made_up % 3
+        dialog.write()
+        self.assertEqual(features.written, ["vert"], self.logged)
+        features.prefix = made_up % 4 + u"@kana = [uni3042];"
+        self.assertEqual(cv.changed_features(features, features.texts, ("vert",), dialog.prefix), [u"prefix"])
+
     def test_an_edit_let_through_by_the_bar_is_seen(self):
         """The bar lets events through as it shows; an edit made then is after any check made before it."""
         dialog, features = self.make({"vert": self.USER_VERT})

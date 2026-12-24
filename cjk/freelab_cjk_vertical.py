@@ -565,9 +565,10 @@ CODE_TAGS = ("vert", "vrt2", "vpal", "vkrn")  # (the features written, each read
 
 
 def read_prefix(features):
-    """The font's feature prefix (its classes and lookups, which the features name), or None unread."""
+    """The font's feature prefix (its classes and lookups, which the features name), without the time FontLab may
+    put in it (Feature Code's undated), or None unread."""
     try:
-        return features.get_prefix()
+        return reader().undated(features.get_prefix())
     except Exception:
         return None
 

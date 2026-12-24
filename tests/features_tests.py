@@ -2051,6 +2051,20 @@ class DialogTests(unittest.TestCase):
         dialog.write()
         self.assertIn("locl", features.texts)
 
+    def test_a_minute_gone_by_is_no_edit(self):
+        """FontLab makes up the prefix of a font with no feature code anew at each read, the minute in its heading: a
+        write more than a minute after the features were read was refused (live, 2026-12-24)."""
+        made_up = u"###\n# Generated on: 2026-12-24 22:%d\n#> languagesystem\nlanguagesystem DFLT dflt;\n#< languagesystem\n"
+        features = FakeFeatures({}, made_up % 2)
+        dialog = self.dialog(features)
+        features.prefix = made_up % 3 + u"@x = [a];\n"
+        dialog.write()
+        self.assertEqual(features.texts, {}, "an edit of it is one all the same")
+        self.assertIn(u"The features changed since they were read", self.logged[-1][1])
+        features.prefix = made_up % 4 + u"@x = [a];\n"
+        dialog.write()
+        self.assertIn("smcp", features.texts, self.logged[-1])
+
     def test_locl_waits_for_the_prefix(self):
         features = FakeFeatures({}, u"", can_prefix=False)
         dialog = self.dialog(features)
