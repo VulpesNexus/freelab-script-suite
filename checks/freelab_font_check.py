@@ -2063,12 +2063,13 @@ def compare_outline(name, reference_master, reference, master, outline):
         add(None, "contours", u"%s, %d in %s" % (counted(len(outline.contours), u"contour"), len(reference.contours), ref))
     else:
         sizes, wanted = [len(c.nodes) for c in outline.contours], [len(c.nodes) for c in reference.contours]
-        reordered = sizes != wanted and sorted(sizes) == sorted(wanted)
+        order = contour_order(reference.contours, outline.contours)
+        reordered = order is not None or (sizes != wanted and sorted(sizes) == sorted(wanted))
         pairs = list(enumerate(zip(outline.contours, reference.contours)))
         if reordered:
-            order = match_contours(reference.contours, outline.contours)
-            add(None, "order", u"Contours in another order than in %s (their node counts: %s; %s in %s)" % (
-                ref, u" ".join(u"%d" % s for s in sizes), u" ".join(u"%d" % s for s in wanted), ref),
+            add(None, "order", u"Contours in another order than in %s (%s)" % (
+                ref, u"matched by where they sit" if sizes == wanted else u"their node counts: %s; %s in %s" % (
+                    u" ".join(u"%d" % s for s in sizes), u" ".join(u"%d" % s for s in wanted), ref)),
                 order is not None and within_blocks(order, outline.blocks))
             if order is not None:  # each contour compared with its match in the reference
                 place = dict((k, at) for at, k in enumerate(order))
@@ -2147,6 +2148,30 @@ class FixPlan(object):
         return self.order is None and not self.contours and self.components is None
 
 
+# Contours of the same node counts count as swapped only when another order costs at most this share of the
+# order they stand in (matching_cost): two bars or dots that change with the weight are not told from swapped
+# ones by a small gain (measured on 20 variable fonts: docs/FONT-CHECK.md, Masters)
+ORDER_GAIN = 0.5
+
+
+def contour_order(reference, contours):
+    """The order (match_contours) that puts a master's contours in the reference's, or None where they
+    stand in it: told by their node counts where those come in another order, else by where they sit (an
+    equal sign whose bars are swapped: its bars would cross in the instances between)."""
+    sizes, wanted = [len(c.nodes) for c in contours], [len(c.nodes) for c in reference]
+    if len(sizes) < 2 or sorted(sizes) != sorted(wanted):
+        return None
+    order = match_contours(reference, contours)
+    if order is None or order == list(range(len(order))):
+        return None
+    if sizes == wanted:
+        boxes = outline_box(reference), outline_box(contours)
+        cost = lambda chosen: sum(matching_cost(reference[at], contours[k], *boxes) for at, k in enumerate(chosen))
+        if cost(order) > ORDER_GAIN * cost(range(len(order))):
+            return None
+    return order
+
+
 def plan_fixes(reference, outline):
     """The FixPlan that makes a master's outline match the reference's as far as it can without the
     designer: its contours in the reference's order (matched by node count, node types, and place, and
@@ -2157,8 +2182,8 @@ def plan_fixes(reference, outline):
     if len(outline.contours) == len(reference.contours):
         contours = list(outline.contours)
         sizes, wanted = [len(c.nodes) for c in contours], [len(c.nodes) for c in reference.contours]
-        if sizes != wanted and sorted(sizes) == sorted(wanted):
-            order = match_contours(reference.contours, contours)
+        order = contour_order(reference.contours, contours)
+        if order is not None or (sizes != wanted and sorted(sizes) == sorted(wanted)):
             if order is not None and within_blocks(order, outline.blocks):
                 plan.order = order if order != list(range(len(order))) else None
                 contours = [outline.contours[k] for k in order]

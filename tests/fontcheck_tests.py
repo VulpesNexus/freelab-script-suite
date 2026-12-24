@@ -2990,6 +2990,31 @@ def bolder(nodes, dx=30, dy=10):
     return [(x + (dx if x > 250 else -dx), y + (dy if y > 300 else -dy), t) for x, y, t in nodes]
 
 
+class SwappedContourTests(unittest.TestCase):
+    """Contours of one node count in another order: the counts read alike, so a swapped equal sign passed
+    as matching, and its bars crossed in the instances between."""
+
+    @staticmethod
+    def bar(left, bottom, right, top):
+        return fc.Contour([(left, bottom, u"on"), (right, bottom, u"on"), (right, top, u"on"), (left, top, u"on")])
+
+    def test_the_bars_of_an_equal_sign_swapped(self):
+        regular = fc.Outline([self.bar(50, 150, 450, 220), self.bar(50, 350, 450, 420)], blocks=[2])
+        bold = fc.Outline([self.bar(40, 360, 460, 460), self.bar(40, 130, 460, 230)], blocks=[2])
+        found = fc.compare_glyph(u"equal", [(u"Regular", regular), (u"Bold", bold)])
+        self.assertEqual([(f.kind, f.text, f.fixable) for f in found],
+                         [("order", u"Contours in another order than in Regular (matched by where they sit)", True)])
+        plan = fc.plan_fixes(regular, bold)
+        self.assertEqual(plan.order, [1, 0])
+        self.assertEqual(fc.compare_glyph(u"equal", [(u"Regular", regular), (u"Bold", fc.apply_plan(bold, plan))]), [])
+
+    def test_bars_in_place_are_left_alone(self):
+        regular = fc.Outline([self.bar(50, 150, 450, 220), self.bar(50, 350, 450, 420)], blocks=[2])
+        bold = fc.Outline([self.bar(40, 130, 460, 230), self.bar(40, 360, 460, 460)], blocks=[2])
+        self.assertEqual(fc.compare_glyph(u"equal", [(u"Regular", regular), (u"Bold", bold)]), [])
+        self.assertTrue(fc.plan_fixes(regular, bold).empty())
+
+
 class FixPlanTests(unittest.TestCase):
     """Masters: what Fix sets right, planned without FontLab, then the plan's result compared again."""
 
