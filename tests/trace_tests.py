@@ -299,6 +299,16 @@ class RingTest(unittest.TestCase):
                      [(0, 0, "on"), (110, 30, "off"), (50, 40, "off"), (100, 100, "on")]]
             self.assertEqual(ft.extremes(nodes, round_coords=True), nodes)
 
+    def test_rounding_does_not_drag_a_long_handle_onto_a_stub(self):
+        """A curve of one unit before a smooth node had its handle flattened onto the node's height, and
+        the long handle of the next curve went with it: 47 units, a nearly straight edge bulged."""
+        nodes = [(459.804, 288.823, "on"), (459.523, 288.823, "off"), (459.181, 288.768, "off"),
+                 (458.773, 288.652, "smooth"), (295.166, 242.195, "off"), (285.774, 239.734, "off"),
+                 (271.152, 239.501, "on"), (271.0, 400.0, "on"), (460.0, 400.0, "on")]
+        rounded = ft.round_nodes(nodes)
+        self.assertEqual(len(rounded), len(nodes))
+        self.assertLess(max(math.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(nodes, rounded)), 10, rounded)
+
     def test_island_in_hole(self):
         img = image_from_spans(self.size, self.size, ring_spans(
             self.cx, self.cy, self.r_out, self.r_in, extra=[(44, 44, 56, 56)]))

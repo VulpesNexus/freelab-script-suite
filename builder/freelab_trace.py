@@ -1945,6 +1945,10 @@ def round_nodes(nodes):
                             continue  # a line fixes this tangent
                         pi = 1 if end == 0 else 0
                         ph = list(partner[pi])
+                        if abs(ph[ax] - v) > 5:
+                            # the other curve's handle is long: flattened too, it would leave its tangent
+                            # (47 units on a traced edge, which bulged); the stub keeps its small overshoot
+                            continue
                         ph[ax] = v
                         partner[pi] = tuple(ph)
                     h[ax] = v
