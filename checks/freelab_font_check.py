@@ -2805,16 +2805,44 @@ def load_custom_sets(path):
         return []
 
 
+def sets_file_damaged(path):
+    """Whether the sets file is there and its sets cannot be read back (cut short, or edited by hand):
+    load_custom_sets takes it as no set, and the next save would write over it. A file with no set is
+    whole."""
+    import json
+    if not os.path.isfile(path):
+        return False
+    try:
+        with open(path, "rb") as handle:
+            held = json.loads(handle.read().decode("utf-8"))["sets"]
+        return not isinstance(held, list) or bool(held) and not load_custom_sets(path)
+    except (OSError, IOError, ValueError, KeyError, TypeError):
+        return True
+
+
 def save_custom_sets(path, sets):
-    """The user's sets written to their file (its folder made when missing)."""
+    """The user's sets written to their file (its folder made when missing), staged beside it first, so
+    that a crash leaves the file as it was. A damaged file is kept under another name, never written
+    over: that name is returned, else None."""
     import json
     folder = os.path.dirname(path)
     if folder and not os.path.isdir(folder):
         os.makedirs(folder)
     data = {"about": u"FreeLab Font Check: the character sets you saved", "sets": [
         {"name": name, "characters": text} for name, text in sets]}
-    with open(path, "wb") as handle:
+    staged, aside = path + u".tmp", None
+    with open(staged, "wb") as handle:
         handle.write(json.dumps(data, ensure_ascii=True, indent=1, sort_keys=True).encode("ascii"))
+    if sets_file_damaged(path):
+        aside, number = path + u".damaged", 1
+        while os.path.exists(aside):
+            number += 1
+            aside = u"%s.damaged%d" % (path, number)
+        os.rename(path, aside)
+    if os.path.exists(path):
+        os.remove(path)  # (Python 2.7's rename replaces no file on Windows)
+    os.rename(staged, path)
+    return aside
 
 
 def with_custom_set(sets, name, text):
@@ -7938,7 +7966,10 @@ class FontCheckDialog(object):
             if not name or not pasted_characters(self.pasted_text):
                 return
             self.custom_sets = with_custom_set(self.custom_sets, name, self.pasted_text)
-            save_custom_sets(self.custom_path(), self.custom_sets)
+            aside = save_custom_sets(self.custom_path(), self.custom_sets)
+            if aside:
+                self.log.add(u"The file of saved sets could not be read: it is kept in FreeLab's settings folder as %s." %
+                             self.ak.i(self.ak.html(os.path.basename(aside))), "warning")
             self.log.add(u"Saved the set %s (%s) in FreeLab's settings folder." % (
                 self.in_list_font(self.ak.b(self.ak.html(name))),
                 self.ak.b(counted(len(pasted_characters(self.pasted_text)), u"character"))))

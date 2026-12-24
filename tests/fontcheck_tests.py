@@ -1432,6 +1432,25 @@ class CustomSetTests(unittest.TestCase):
             handle.write(b"not json")
         self.assertEqual(fc.load_custom_sets(path), [], "an unreadable file: no set, no error")
 
+    def test_a_damaged_file_is_kept_when_a_set_is_saved(self):
+        """The file written whole from the sets read (none): every saved set was gone."""
+        import shutil
+        import tempfile
+        folder = tempfile.mkdtemp(prefix="freelab-sets-")
+        self.addCleanup(lambda: shutil.rmtree(folder, True))
+        path = os.path.join(folder, fc.CUSTOM_SETS_FILE)
+        self.assertIsNone(fc.save_custom_sets(path, [(u"Mine", u"ab")]))
+        self.assertIsNone(fc.save_custom_sets(path, []), "the last set removed")
+        self.assertIsNone(fc.save_custom_sets(path, [(u"Mine", u"ab")]), "a file with no set is whole")
+        for broken, kept in ((b'{"sets": [{"na', u".damaged"), (b'{"sets": [{"name": "Mine"}]}', u".damaged2")):
+            with open(path, "wb") as handle:
+                handle.write(broken)
+            self.assertEqual(fc.save_custom_sets(path, [(u"New", u"c")]), path + kept)
+            with open(path + kept, "rb") as handle:
+                self.assertEqual(handle.read(), broken)
+            self.assertEqual(fc.load_custom_sets(path), [(u"New", u"c")])
+        self.assertEqual(len(os.listdir(folder)), 3, "nothing staged left behind")
+
 
 class OrthographyTests(unittest.TestCase):
     """The languages Hyperglot does not describe (the review: "Find ways to cover the languages that
