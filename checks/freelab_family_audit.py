@@ -269,6 +269,7 @@ WEIGHT_WORDS = ((u"hairline", 100), (u"thin", 100), (u"extralight", 200), (u"ult
 WIDTH_WORDS = ((u"ultracondensed", 1), (u"extracondensed", 2), (u"semicondensed", 4), (u"condensed", 3),
                (u"narrow", 3), (u"compressed", 2), (u"semiexpanded", 6), (u"extraexpanded", 8),
                (u"ultraexpanded", 9), (u"expanded", 7), (u"extended", 7), (u"wide", 7))
+WIDTH_STEMS = (u"condensed", u"compressed", u"narrow", u"expanded", u"extended", u"wide")
 ITALIC_WORDS = (u"italic", u"oblique", u"slanted", u"kursiv")
 
 
@@ -277,9 +278,12 @@ def _squeezed(style):
 
 
 def style_weight(style):
-    """The weight class a style's name stands for (Bold 700, ExtraLight 200, Italic alone 400); None for
-    a name that says nothing of it."""
+    """The weight class a style's name stands for (Bold 700, ExtraLight 200, Italic or a width alone 400);
+    None for a name that says nothing of it."""
     text = _squeezed(style)
+    for stem in WIDTH_STEMS:  # (Ultra Condensed and Ultra Compressed are widths, not the weight Ultra)
+        for prefix in (u"ultra", u"extra", u"semi", u""):
+            text = text.replace(prefix + stem, u"")
     for word, value in WEIGHT_WORDS:
         if word in text:
             return value
@@ -498,7 +502,7 @@ def audit_glyph_sets(sources, reference_key=None):
             for code in set(codes):
                 own.setdefault(code, []).append(name)
         for code, names in own.items():
-            names_at.setdefault(code, []).append((s.label, tuple(names)))
+            names_at.setdefault(code, []).append((s.label, tuple(sorted(names))))
     for code in sorted(names_at):
         groups = by_value(names_at[code])
         if len(groups) > 1:
@@ -718,13 +722,18 @@ class InfoRow(object):
         self.key, self.label, self.group, self.values = key, label, group, values
 
 
+# The line metrics FontLab gives a script for a font's current master only (FontLabCalls.info)
+CURRENT_MASTER_ONLY = ("ascender", "descender", "x_height", "cap_height", "line_gap")
+
+
 def audit_info(sources):
     rows = []
     for key, label, kind in INFO_FIELDS:
         values = [(s.label, number_text((s.info or {}).get(key))) for s in sources]
         if not any(text for _, text in values):
             continue  # (no source gives it: not listed)
-        differs = len(set(text for _, text in values)) > 1
+        blank = key in CURRENT_MASTER_ONLY  # (another master's is not read: blank, not a difference)
+        differs = len(set(text for _, text in values if text or not blank)) > 1
         rows.append(InfoRow(key, label, ("mismatch" if kind == "family" else "style") if differs else "same", values))
     return rows
 

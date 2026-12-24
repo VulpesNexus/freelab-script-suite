@@ -2596,6 +2596,47 @@ class DialogTests(unittest.TestCase):
         self.assertEqual(dialog.proof.pages[0].sections[:2], ["about", "info"])
         self.assertEqual(len(reads), 2, "nothing read for a page not made")
 
+    def test_the_summary_vertical_metrics_are_the_exported_ones_of_the_current_master(self):
+        # The export writes the masters' own values (flPackage.info), not fgPackage.info's copy; and the table
+        # is the current master's, whichever master the proof starts with
+        font_check()  # (its folder on the path)
+        import freelab_font_info  # noqa: F401 (Auto Kerning's font_info takes the one loaded)
+
+        class Info(object):
+            def __init__(self, ascender, descender, win_ascent, win_descent):
+                self.openTypeOS2TypoAscender, self.openTypeOS2TypoDescender = ascender, descender
+                self.openTypeOS2TypoLineGap = 0
+                self.openTypeHheaAscender = self.openTypeHheaDescender = self.openTypeHheaLineGap = None
+                self.openTypeOS2WinAscent, self.openTypeOS2WinDescent = win_ascent, win_descent
+                self.openTypeOS2Selection = [7]
+
+        class Package(FakePackage):
+            infos = {u"Regular": Info(950, -250, 900, 250), u"Bold": Info(800, -200, 1100, 300)}
+            info = property(lambda self: self.infos[self.master])
+
+            def setMaster(self, name, notify=True):
+                self.master = name
+
+        font = fake_font()
+        package = Package(font.glyphs, font.kernings, font.masters)
+        package.master = u"Bold"
+        package.fgPackage.info = Info(750, -250, None, None)
+        dialog, made = self.remembering(package)
+        dialog.masters_box.currentIndex = 1  # (all masters: the first one shown is Regular)
+        tables, real = [], fp.metric_rows
+        fp.metric_rows = lambda *args: tables.append(real(*args)) or tables[-1]
+        try:
+            dialog.rebuild()
+        finally:
+            fp.metric_rows = real
+        self.assertEqual(dialog.proof.masters, [u"Regular", u"Bold"])
+        rows = dict(tables[0])
+        self.assertEqual(rows[u"Typo"], [u"800", u"-200", u"0"])
+        self.assertEqual(rows[u"hhea"], [u"800", u"-200", u"0"], "as typo: no custom hhea line spacing")
+        self.assertEqual(rows[u"Windows"], [u"1100", u"300", u""])
+        self.assertEqual(tables[0][0][0], u"Master Bold")
+        self.assertEqual(package.master, u"Bold", "the current master left as it was")
+
     def test_without_font_check_the_summary_leaves_coverage_out_and_says_why_once(self):
         dialog, made = self.remembering(fake_font(), font_check_module=False)
 

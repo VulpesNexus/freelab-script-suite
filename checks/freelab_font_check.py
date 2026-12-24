@@ -1696,8 +1696,8 @@ def suggest_metrics(m, extents, capitals=True, mode="share", share=LINE_SHARE, l
                 notes.append(u"The descender is lowered to the deepest letter (%d)." % descender)
     values = {"typo_ascender": ascender, "typo_descender": descender, "typo_line_gap": gap,
               "hhea_ascender": ascender, "hhea_descender": descender, "hhea_line_gap": gap,
-              "win_ascent": int(math.ceil(top)) if top is not None else m.win_ascent,
-              "win_descent": int(math.ceil(-bottom)) if bottom is not None else m.win_descent,
+              "win_ascent": max(0, int(math.ceil(top))) if top is not None else m.win_ascent,
+              "win_descent": max(0, int(math.ceil(-bottom))) if bottom is not None else m.win_descent,
               "use_typo": True}
     if top is not None:
         notes.append(u"winAscent and winDescent reach the highest and lowest ink of every glyph %s." % in_masters(extents))
@@ -3231,7 +3231,7 @@ def check_lines(m, extents, findings, capitals=True):
                                 u"\N{LATIN CAPITAL LETTER A WITH GRAVE}."))
         if by.get("center"):
             info.append(CheckLine("info", u"Capitals are not centered in the line", tip("center")))
-        elif capitals and m.cap_height:
+        elif capitals and m.cap_height and descender:  # (check_metrics judges it only then)
             ok.append(CheckLine("ok", u"Capitals are centered in the line", u"As much room above the cap height as "
                                 u"below the baseline."))
         for kind, word in (("beyond-top", u"above the line's ascender"), ("beyond-bottom", u"below the line's descender")):

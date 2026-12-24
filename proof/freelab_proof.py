@@ -3445,7 +3445,8 @@ class ProofDialog(object):
                 self.say_once("coverage", u"<i>Font Check</i>'s language data could not be read (%s): the summary "
                                           u"leaves the languages the font covers out. Reinstall FreeLab." % html(exc))
             try:
-                facts["metrics"] = fc.read_metrics(self.package)
+                exported = getattr(self.ak, "exported_info", None)  # (as Font Check reads them: what an export writes)
+                facts["metrics"] = fc.read_metrics(self.package, exported(self.package) if exported is not None else None)
             except Exception as exc:
                 self.say_once("metrics", u"The font's vertical metrics could not be read (%s): the summary leaves "
                                          u"them out." % html(exc))
@@ -3470,7 +3471,8 @@ class ProofDialog(object):
         metrics = facts["metrics"]
         counts = self.kerning_counts.get(font.master) or (None, None)
         mode = SUMMARY_LANGUAGES[max(0, min(self.languages_box.currentIndex, len(SUMMARY_LANGUAGES) - 1))][0]
-        return Summary(font.family, rows, metric_rows(metrics, font.master) if metrics is not None else None,
+        # (the metrics are the current master's, whichever master the proof starts with)
+        return Summary(font.family, rows, metric_rows(metrics, self.master) if metrics is not None else None,
                        metric_notes(metrics) if metrics is not None else (),
                        features_text(facts["features"]) if facts["features"] is not None else u"",
                        kerning_text(len(font.kerning), font.master, counts[0], counts[1]),

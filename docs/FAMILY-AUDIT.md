@@ -46,7 +46,7 @@ A glyph whose structure matches in every source has what interpolation needs, bu
 
 The font info a column per source: family and style names, version, units per em, ascender, descender, x-height, cap height, line gap, the OpenType typo, hhea, and win values, italic angle, and weight and width classes. Three groups: *Should match, but differ* (what a family shares: names, version, units per em, the line metrics and the OS/2 and hhea values that set line spacing), *Differ by style* (style name, x-height, cap height, italic angle, weight and width classes, which may differ on purpose), and *Alike*, closed. A field no source gives is left out.
 
-FontLab gives a script the line metrics (ascender, descender, x-height, cap height, line gap) of a font's current master only, and the tool never switches a source's master: another master's are left blank.
+FontLab gives a script the line metrics (ascender, descender, x-height, cap height, line gap) of a font's current master only, and the tool never switches a source's master: another master's are left blank, and a blank is not counted as a difference.
 
 ## Kerning
 

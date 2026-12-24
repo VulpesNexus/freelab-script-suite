@@ -302,6 +302,23 @@ class MetricsTests(unittest.TestCase):
         values = dict((s.key, s.value) for s in fc.suggest_metrics(fc.VerticalMetrics(upm=1000, cap_height=700), extents)[0])
         self.assertEqual((values["typo_ascender"], values["typo_descender"]), (1000, -300))
 
+    def test_win_values_are_never_suggested_below_zero(self):
+        # winAscent and winDescent are unsigned: ink all above the baseline (or all under it) needs 0 on the
+        # other side, where the distance to the ink came out negative
+        for bottom, top, win in ((250, 320, (320, 0)), (0, 700, (700, 0)), (-120, -70, (0, 120))):
+            m = fc.VerticalMetrics(upm=1000, win_ascent=900, win_descent=250)
+            suggestions = fc.suggest_metrics(m, self.extents([("hyphen", 0x2D, "R", bottom, top)]))[0]
+            values = dict((s.key, s.value) for s in suggestions)
+            self.assertEqual((values["win_ascent"], values["win_descent"]), win)
+
+    def test_centered_capitals_said_only_where_judged(self):
+        said = u"Capitals are centered in the line"
+        for descender, listed in ((None, False), (-100, True)):
+            m = fc.VerticalMetrics(upm=1000, typo_ascender=800, typo_descender=descender, typo_line_gap=0,
+                                   cap_height=700, win_ascent=1000, win_descent=200, use_typo=True)
+            texts = [line.text for line in fc.check_lines(m, [], fc.check_metrics(m, []))]
+            self.assertEqual(said in texts, listed, "without a descender, the check is skipped: not passed")
+
     def test_updates_keep_the_line(self):
         extents = self.extents([("A", 0x41, "R", -300, 1100)])
         # I: Use Typo Metrics on: typo kept; II: off: the old win values become typo, line gaps 0
@@ -6118,7 +6135,7 @@ class CoverageGapsTests(unittest.TestCase):
                          "a list's count without a scan in Python, the same as before")
 
 
-class OwnerRoundTests(unittest.TestCase):
+class RoundOfNovember14Tests(unittest.TestCase):
     """The round of 2026-11-14 on Font Check, item by item: the busy line said once, every name
     and character in FreeLang, one group per Unicode script, lists kept as they were across tabs and
     searches, a heading's press that selects nothing, quick and capped tooltips as wide as the window

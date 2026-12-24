@@ -708,6 +708,34 @@ def percent(share):
     return u"%.1f%%" % value
 
 
+def pair_components(a, b):
+    """[(index in a, index in b)] of the components of one name, in a's order: in list order to start with,
+    then two pairs exchange their partners for as long as that brings them nearer in all. Two dots listed
+    the other way round are so each compared with the dot in its place, and two moved the same way, however
+    far, each with its own (the nearest alone could be the other one)."""
+    def apart(i, k):
+        return math.sqrt(sum((float(p) - float(q)) ** 2 for p, q in zip(a[i][1], b[k][1])))
+
+    pairs, used = [], set()
+    for i, (name, _) in enumerate(a):
+        k = next((k for k, (other, _) in enumerate(b) if other == name and k not in used), None)
+        if k is not None:
+            used.add(k)
+            pairs.append([i, k])
+    # (one already in its place never gains by an exchange: left out, so fonts made of dots stay quick)
+    away = [pair for pair in pairs if apart(*pair) > 0.001]
+    nearer = True
+    while nearer:
+        nearer = False
+        for at, one in enumerate(away):
+            for two in away[at + 1:]:
+                if a[one[0]][0] == a[two[0]][0] and (apart(one[0], two[1]) + apart(two[0], one[1]) <
+                                                     apart(*one) + apart(*two) - 0.001):
+                    one[1], two[1] = two[1], one[1]
+                    nearer = True
+    return [tuple(pair) for pair in pairs]
+
+
 def compare_components(a, b, threshold, labels):
     names_a, names_b = [n for n, _ in a.components], [n for n, _ in b.components]
     clauses, shorts = [], []
@@ -723,17 +751,12 @@ def compare_components(a, b, threshold, labels):
                 clauses.append(u"component %s %d times in %s, %d in %s" % (name, mine, label, theirs, other_label))
     if clauses:
         shorts.append(u"components")
-    common = [n for n in names_a if n in names_b]
     if not clauses and names_a != names_b and sorted(names_a) == sorted(names_b):
         clauses.append(u"components in another order")
         shorts.append(u"component order")
-    used = set()
-    for name, matrix in a.components:
-        others = [(k, m) for k, (n, m) in enumerate(b.components) if n == name and k not in used]
-        if name not in common or not others:
-            continue
-        k, other = others[0]
-        used.add(k)
+    pairs = pair_components(a.components, b.components)
+    for i, k in pairs:
+        (name, matrix), other = a.components[i], b.components[k][1]
         dx, dy = other[4] - matrix[4], other[5] - matrix[5]
         if abs(dx) > threshold or abs(dy) > threshold:
             clauses.append(u"component %s moved by (%s, %s)" % (name, signed(dx), signed(dy)))
@@ -741,6 +764,9 @@ def compare_components(a, b, threshold, labels):
         if any(abs(float(p) - float(q)) > 0.001 for p, q in zip(matrix[:4], other[:4])):
             clauses.append(u"component %s scaled or turned" % name)
             shorts.append(u"component scaled")
+    if not clauses and any(i != k for i, k in pairs):  # (two of one name, listed the other way round)
+        clauses.append(u"components in another order")
+        shorts.append(u"component order")
     if not clauses:
         return None
     return Difference("components", u"; ".join(clauses), shorts[0], float(len(clauses)))

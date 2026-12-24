@@ -137,7 +137,12 @@ class SourceTests(unittest.TestCase):
     def test_weights_and_widths_from_style_names(self):
         for style, weight in ((u"Thin", 100), (u"ExtraLight", 200), (u"Light Italic", 300), (u"Regular", 400),
                               (u"Italic", 400), (u"Medium", 500), (u"SemiBold", 600), (u"Bold", 700),
-                              (u"Extra Bold", 800), (u"Black", 900), (u"Bold Condensed", 700)):
+                              (u"Extra Bold", 800), (u"Black", 900), (u"Bold Condensed", 700),
+                              (u"Ultra", 900), (u"Ultra Black", 900), (u"UltraLight Condensed", 200),
+                              (u"UltraBold Extended", 800), (u"Bold Extra Condensed", 700),
+                              # a width's Ultra is not the weight Ultra
+                              (u"Ultra Condensed", 400), (u"UltraExpanded", 400), (u"Ultra Compressed", 400),
+                              (u"Condensed", 400)):
             self.assertEqual(fa.style_weight(style), weight, style)
         self.assertIsNone(fa.style_weight(u"Display"), "a name that says nothing of weight")
         self.assertEqual(fa.style_width(u"Bold Condensed"), 3)
@@ -197,6 +202,14 @@ class GlyphSetTests(unittest.TestCase):
         self.assertEqual(texts[u"U+00E9"], ("code", u"eacute in Regular; uni00E9 in Bold"))
         self.assertNotIn(u"U+0061", texts, "a code point one source lacks: said of its glyph, a")
         self.assertEqual([d.names for d in report.codes if d.subject == u"U+00E9"], [[u"eacute", u"uni00E9"]])
+
+    def test_two_glyphs_of_one_code_point_in_another_order(self):
+        regular = source(u"Regular", [(u"Delta", [0x394]), (u"increment", [0x394])])
+        bold = source(u"Bold", [(u"increment", [0x394]), (u"Delta", [0x394])])
+        self.assertEqual(fa.audit_glyph_sets([regular, bold], regular.key).codes, [], "the same two glyphs")
+        black = source(u"Black", [(u"increment", [0x394]), (u"Delta", [])])
+        texts = dict((d.subject, d.text) for d in fa.audit_glyph_sets([regular, black], regular.key).codes)
+        self.assertEqual(texts[u"U+0394"], u"Delta, increment in Regular; increment in Black")
 
     def test_one_line_at_one(self):
         regular = source(u"Regular", [(u"A", [0x41]), (u"B", [])])
@@ -290,6 +303,18 @@ class InfoTests(unittest.TestCase):
                          u"<b>1 field</b> that should match across a family differs (Version); <b>3 fields</b> differ "
                          u"by style.")
         self.assertEqual(fa.info_line(fa.audit_info([regular, regular])), u"<b>7 fields</b> are alike in every source.")
+
+    def test_a_line_metric_not_read_is_no_difference(self):
+        # FontLab gives the line metrics of a font's current master only: another master's are blank
+        def groups(field, *values):
+            sources = [source(u"Master %d" % at, {}, info={field: value}) for at, value in enumerate(values)]
+            return dict((r.key, r.group) for r in fa.audit_info(sources))
+
+        for field in ("ascender", "descender", "line_gap", "x_height", "cap_height"):
+            self.assertEqual(groups(field, 800.0, None), {field: "same"})
+        self.assertEqual(groups("ascender", 800.0, None, 790.0), {"ascender": "mismatch"})
+        self.assertEqual(groups("x_height", 500.0, None, 510.0), {"x_height": "style"})
+        self.assertEqual(groups("version", u"1.0", None), {"version": "mismatch"}, "a font's own field left out differs")
 
 
 def kerning(classes=None, values=None):

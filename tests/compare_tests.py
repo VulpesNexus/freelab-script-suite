@@ -375,6 +375,23 @@ class GlyphTests(unittest.TestCase):
         scaled = glyph(u"eacute", components=[(u"e", IDENTITY), (u"acutecomb", (0.9, 0, 0, 0.9, 100, 0))])
         self.assertEqual(fcmp.compare_glyph(one, scaled, 1)[0].text, u"component acutecomb scaled or turned")
 
+    def test_components_of_one_name_in_another_order(self):
+        def dots(*places):
+            return glyph(u"dieresis", components=[(u"dot", (1, 0, 0, 1, x, y)) for x, y in places])
+
+        def said(one, other):
+            return [d.text for d in fcmp.compare_glyph(one, other, 1, self.labels)]
+
+        two = dots((0, 0), (300, 0))
+        self.assertEqual(said(two, dots((300, 0), (0, 0))), [u"components in another order"], "drawn alike: none moved")
+        self.assertEqual(said(two, dots((0, 0), (300, 0))), [])
+        self.assertEqual(said(two, dots((320, 0), (0, 0))), [u"component dot moved by (+20, 0)"])
+        # both moved the same way, farther than half their distance: each is still compared with its own
+        self.assertEqual(said(two, dots((-200, 0), (100, 0))),
+                         [u"component dot moved by (-200, 0); component dot moved by (-200, 0)"])
+        four = ((0, 0), (100, 0), (100, 100), (0, 100))
+        self.assertEqual(said(dots(*four), dots(*(four[1:] + four[:1]))), [u"components in another order"])
+
     def test_names_and_codes(self):
         found = fcmp.compare_glyph(glyph(u"uni00E9", [0xE9]), glyph(u"eacute", [0xE9, 0x65]))
         self.assertEqual(found[0].text, u"named uni00E9 and eacute; code points U+00E9 and U+0065 U+00E9")
