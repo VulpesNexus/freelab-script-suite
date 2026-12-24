@@ -636,6 +636,29 @@ def refused_words(tags):
                 u"that feature's" if one else u"each one's", u"its" if one else u"their"))
 
 
+def own_languages_words(texts, tags=None):
+    """The warning about features ({tag: code}, or those of tags) whose own code sets a script or a
+    language before FreeLab's block, or empty: the block stands at the feature's end, so its rules
+    reach the last script or language only (rich text: the log). The ligatures' block goes before such
+    a statement (insert_block's scoped); these go after the font's own rules, which come first."""
+    found = []
+    for tag in sorted(texts):
+        text = texts[tag] or u""
+        at = text.find(u"# >>> FreeLab ")
+        if at < 0 or (tags is not None and tag not in tags):
+            continue
+        before = [token for token, _, _ in code_tokens(text[:at])]
+        if any(token in (u"script", u"language") and (not i or before[i - 1] in (u";", u"{", u"}"))
+               for i, token in enumerate(before)):
+            found.append(tag)
+    if not found:
+        return u""
+    one = len(found) == 1
+    return (u"The font's own %s code sets scripts or languages of %s own: FreeLab's rules, at %s end, reach the last one "
+            u"only." % (rich_escaped(describe_list(found)), u"its" if one else u"their",
+                        u"its" if one else u"each one's"))
+
+
 def stuck_words(glyphs, named=None):
     """The sentence for ligatures set to another feature than the one the font's own code puts them in:
     rich text, as refused_words'. named: how the log writes a glyph's name (ak.glyph_name_link, a link that
@@ -6136,6 +6159,9 @@ class FeatureCodeDialog(object):
         status.report(self.log)
         if self.refused:
             self.log.add(refused_words(self.refused), "warning")  # (rich: their names escaped there)
+        reach = own_languages_words(texts, set(written) & set(("calt",)))
+        if reach:
+            self.log.add(reach, "warning")
         if self.stuck:
             self.log.add(stuck_words(self.stuck, self.ak.glyph_name_link), "warning")
         if skipped is not None:

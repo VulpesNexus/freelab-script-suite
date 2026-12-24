@@ -2153,6 +2153,9 @@ class CJKSpacingDialog(object):
             self.log.add(u"Wrote %s%s.%s" % (
                 self.ak.b(u" and ".join(written)), u"; <i>Edit &gt; Undo</i> takes %s back" % them if undo else u"",
                 compiled), "done")
+            reach = getattr(fc, "own_languages_words", lambda texts, tags: u"")(new, written)
+            if reach:
+                self.log.add(reach, "warning")
         failed = getattr(self, "hangul_failed", None)
         if syllables:
             self.log.add(u"Set %s %s; the font's kerning of Hangul, if any, was set for the old widths.%s" % (

@@ -402,6 +402,16 @@ class LoclTests(unittest.TestCase):
         self.assertTrue(calt.index(u"sub x by y;") > calt.index(u"sub a' b by a.alt;"), calt)
         self.assertIn(u"# } calt; in a comment", calt)
 
+    def test_a_block_after_the_fonts_own_languages_is_said_to_reach_the_last_one_only(self):
+        block = u"# >>> FreeLab vert (made by FreeLab CJK Vertical)\n  sub a by a.vert;\n# <<< FreeLab vert\n} vert;\n"
+        own = u"feature vert {\n  script kana;\n  sub b by b.vert;\n  script latn;\n  sub b by b.vert;\n"
+        self.assertEqual(fc.own_languages_words({"vert": own + block}),
+                         u"The font's own vert code sets scripts or languages of its own: FreeLab's rules, at its end, "
+                         u"reach the last one only.")
+        for code in (u"feature vert {\n  sub b by b.vert;\n" + block, u"feature vert {\n  # script kana;\n" + block, own, None):
+            self.assertEqual(fc.own_languages_words({"vert": code}), u"")
+        self.assertEqual(fc.own_languages_words({"vert": own + block}, set(["calt"])), u"")
+
     def test_the_writers_read_markers_and_braces_by_tokens(self):
         """Codex review 6, findings 1 and 2: markers found as comments wherever they stand, never past their
         pair; another feature's code is no body; a body's braces must balance."""

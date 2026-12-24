@@ -625,6 +625,21 @@ class StaleCodeTests(unittest.TestCase):
         self.assertFalse(any(stoppable for kind, stoppable in self.busy if kind != "end"), self.busy)
         self.assertFalse(dialog.busy)
 
+    def test_rules_that_reach_one_language_are_said_after_the_write_only(self):
+        """Nothing written (the code changed since the list was read): nothing said of what the rules reach."""
+        for edited, said in ((False, True), (True, False)):
+            dialog, features = self.make({"palt": self.USER_PALT})
+            asked = []
+            module = type("Module", (), {"check_code": staticmethod(lambda block, names: None),
+                                         "own_languages_words": staticmethod(
+                                             lambda texts, tags: asked.append(sorted(tags)) or u"the last one only")})
+            dialog.ak.load_sibling = staticmethod(lambda *names: module)
+            if edited:
+                features.texts["palt"] = self.USER_PALT + u"# edited since\n"
+            dialog.write()
+            self.assertEqual((u"warning", u"the last one only") in self.logged, said, self.logged)
+            self.assertEqual(asked, [["halt", "palt"]] if said else [])
+
     def test_compile_after_writing_is_grayed_with_the_write_button(self):
         # (image 195: checked and clickable beside a grayed Write the code)
         self.assertFalse(cj.compile_on(False, True))

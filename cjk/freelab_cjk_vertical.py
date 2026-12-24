@@ -2558,6 +2558,7 @@ class CJKVerticalDialog(object):
         if problems:
             self.log.add(u"The code has problems, so nothing was written: %s" % self.ak.html(u"; ".join(problems)), "error")
             return
+        self.reach_words = getattr(fc, "own_languages_words", None)  # (write_parts, once the code is written)
         # (Feature Check: the whole font's code with it, the forms to build counted as there)
         refusal = getattr(self.ak, "feature_code_refusal", lambda *a, **k: None)(package, new, None, list(names))
         if refusal:
@@ -2663,6 +2664,10 @@ class CJKVerticalDialog(object):
                 b(self.ak.joined(written)),
                 u"; <i>Edit &gt; Undo</i> takes %s back" % (u"it" if len(written) == 1 else u"them") if undo else u"",
                 compiled), "done")
+            words = getattr(self, "reach_words", None)
+            reach = words(new, written) if words is not None else u""
+            if reach:
+                self.log.add(reach, "warning")
         if set_heights:
             self.log.add(u"Set the advance height of %s to %s." % (b(counted(set_heights, u"layer")),
                                                                    b(counted(heights[0].value, u"unit"))), "done")
