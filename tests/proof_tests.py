@@ -1784,7 +1784,32 @@ class SummaryTests(unittest.TestCase):
         layout.begin("summary", u"Regular")
         fp.section_summary(layout, font, fp.Summary(u"Test Sans"), u"2026-11-11", [u"Arabic", u"Thai"])
         texts = [item.text for item in layout.page.items if item.kind == "text"]
-        self.assertIn(u"Arabic, Thai (shaping is not done)", texts)
+        self.assertIn(u"Arabic, Thai (not among the scripts set without shaping)", texts)
+
+
+class SparseMasterTests(unittest.TestCase):
+    """A master with no layer of some glyphs (a variable font's masters other than the default)."""
+
+    def test_a_text_that_cannot_be_set_is_said(self):
+        """Its heading stood alone, nothing under it."""
+        font = make_font(missing=(u"T",))
+        texts = []
+        for text in (u"To no", u"no on"):
+            layout = fp.Layout()
+            layout.begin("text", u"Bold")
+            fp.section_text(layout, font, [fp.SampleGroup(u"Latin", [(u"x", text)])], (11,), [u"Cherokee"])
+            texts.append([item.text for item in layout.page.items if item.kind == "text"])
+        said = u"Not set: this master lacks some of the text's glyphs."
+        self.assertIn(said, texts[0])
+        self.assertNotIn(said, texts[1])
+        self.assertTrue(any(line.startswith(u"No text for Cherokee: this proof sets text only in the scripts it knows")
+                            for line in texts[1]), texts[1])
+
+    def test_a_missing_space_takes_another_masters_width(self):
+        make = lambda **more: fp.ProofFont(u"Test", u"Bold", 1000, [u"space", u"a"], {u"space": [0x20], u"a": [0x61]},
+                                           {u"a": 500}, **more)
+        self.assertEqual((make().space(), make(space_width=200.0).space()), (250.0, 200.0))
+        self.assertEqual(fp.restricted(make(space_width=200.0), set([u"a"])).space(), 200.0)
 
 
 class ScopeListTests(unittest.TestCase):

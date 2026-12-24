@@ -533,10 +533,12 @@ class ProofFont(object):
     kerning {(first, second): value}: FontLab's kerning keys, glyph pairs in text order: the left
     glyph first, but a right-to-left pair's right glyph first (the one typed first: FontLab 7 keeps
     Hebrew kerning so, as a compiled font kerns it; see Auto Kerning's kerning_key);
-    ink(name): (xmin, xmax) of the glyph's outline, or None (zero-width glyphs are centered by it)."""
+    ink(name): (xmin, xmax) of the glyph's outline, or None (zero-width glyphs are centered by it);
+    space_width: another master's space, for a master with no layer of it (FontLab gives a variable
+    font's glyphs that do not vary a layer in the default master alone)."""
 
     def __init__(self, family, master, upm, glyphs, codes, advance, kerning=None, ascender=None, descender=None,
-                 ink=None, colored=None):
+                 ink=None, colored=None, space_width=None):
         self.family, self.master = family, master
         self.upm = float(upm or 1000)
         self.glyphs = list(glyphs)
@@ -547,6 +549,7 @@ class ProofFont(object):
             for code in self.codes.get(name, ()):
                 self.cmap.setdefault(code, name)
         self._advance = advance
+        self.space_width = space_width
         self.widths = {}
         self.kerning = dict((pair, value) for pair, value in (kerning or {}).items() if value)
         self.ascender = float(ascender) if ascender else 0.8 * self.upm
@@ -621,9 +624,11 @@ class ProofFont(object):
         return self.cmap.get(codes[0]) if len(codes) == 1 else None
 
     def space(self):
-        """The width of a space (the font's own, or a quarter of the em)."""
+        """The width of a space: the master's own, else another master's, else a quarter of the em."""
         name = self.cmap.get(0x20)
-        return self.width(name) if self.has(name) else self.upm * 0.25
+        if self.has(name):
+            return self.width(name)
+        return self.space_width if self.space_width is not None else self.upm * 0.25
 
     def sequence(self, text):
         """The text as glyph names, None for each space; None when the font lacks a character."""
@@ -1762,15 +1767,17 @@ def section_text(layout, font, groups, sizes, left_out):
                 u"features (each character shows its own glyph)." % u", ".join(format_size(s) for s in sizes),
                 style="quiet")
     if left_out:
-        layout.text(u"No text for %s: %s shaping (joining, reordering, or mark positioning), which this proof does "
-                    u"not do." % (u", ".join(left_out), u"it needs" if len(left_out) == 1 else u"they need"),
-                    style="quiet")
+        layout.text(u"No text for %s: this proof sets text only in the scripts it knows to need no shaping "
+                    u"(joining, reordering, or mark positioning)." % u", ".join(left_out), style="quiet")
     if not groups:
         layout.text(u"The font covers none of the languages Font Check knows in a script set without shaping.")
         return
     for group in groups:
         layout.text(group.label(), 9, "bold", gap=6.0, keep=30.0)
-        sequence = font.sequence(group.text()) or []
+        sequence = font.sequence(group.text())
+        if sequence is None:  # (chosen for the first master: this one lacks a layer of some glyph)
+            layout.text(u"Not set: this master lacks some of the text's glyphs.", style="quiet")
+            continue
         tokens = tokens_of(sequence, group.unspaced)
         for size in sizes:
             layout.lines(font, tokens, size, group.rtl, True, None, u"%s pt" % format_size(size), LABEL_WIDTH)
@@ -1987,7 +1994,7 @@ def section_summary(layout, font, summary, date, left_out=(), vertical=()):
     rows.append((u"Proofed", u"%s, with FreeLab Proof, from the font's own outlines in FontLab" % date))
     rows.append((u"Applied", APPLIED))
     if left_out:
-        rows.append((u"No text for", u"%s (shaping is not done)" % u", ".join(left_out)))
+        rows.append((u"No text for", u"%s (not among the scripts set without shaping)" % u", ".join(left_out)))
     if vertical:
         rows.append((u"Set horizontally", VERTICAL_NOTE % u", ".join(vertical)))
     for label, text in rows:
@@ -2096,7 +2103,7 @@ def restricted(font, names):
     codes = dict((name, font.codes.get(name, ())) for name in keep)
     kerning = dict((pair, value) for pair, value in font.kerning.items() if pair[0] in names and pair[1] in names)
     return ProofFont(font.family, font.master, font.upm, keep, codes, font._advance, kerning, font.ascender,
-                     font.descender, font._ink, font._colored)
+                     font.descender, font._ink, font._colored, font.space_width)
 
 
 def covered_languages(font, languages):
@@ -2242,7 +2249,7 @@ def build_proof(fonts, options=None, languages=(), date=None, info=None, summary
                         u"%s %s" % (counted(count, u"kerned pair"), u"in " + font.master)
                         for count, font in zip(kerned, fonts)))
         if left_out:
-            layout.text(u"No text for %s: shaping is not done." % u", ".join(left_out))
+            layout.text(u"No text for %s: not among the scripts set without shaping." % u", ".join(left_out))
         if vertical:
             layout.text(u"Set horizontally: %s." % (VERTICAL_NOTE % u", ".join(vertical)))
         layout.text(u"Made with FreeLab Proof, %s." % date, style="quiet")
@@ -2318,8 +2325,7 @@ def status_line(named, proof, size, ak):
         text += u" Pages per section: %s." % u", ".join(parts)
     text += u" %s; OpenType features not applied." % kerning_note(proof.kerned, proof.masters, ak.b)
     if proof.left_out:
-        text += u" No text for %s: %s shaping." % (ak.html(u", ".join(proof.left_out)),
-                                                  u"it needs" if len(proof.left_out) == 1 else u"they need")
+        text += u" No text for %s: not among the scripts set without shaping." % ak.html(u", ".join(proof.left_out))
     # (the font's sentence, a blank line, then the proof's: every window's top line, images 346 and 355)
     if not named:
         return text
@@ -2844,7 +2850,8 @@ counts alone).<br><br>
 come first, then the others, A to Z (type a name's first letters to find it).<br><br>
 Kerning is applied as FontLab applies it, classes resolved. OpenType features are not: no ligatures,
 no contextual or localized forms, no mark positioning, so each character shows its own glyph, and
-scripts that need shaping (Arabic, the Indic scripts, Thai) get no text. Hebrew is set right to left,
+scripts that need shaping (Arabic, the Indic scripts, Thai), and those Proof does not know to need
+none (Cherokee), get no text. Hebrew is set right to left,
 its kerning strings too, each pair kerned as the font keeps it (its right glyph first).<br><br>
 <i>Colors</i>: the PDF in this window's colors (light on dark in dark mode), or in one of two others:
 beside a light window, light gray on off-black or on medium gray; beside a dark one, black on white (for
@@ -3335,9 +3342,12 @@ class ProofDialog(object):
             kerning = {}
             self.log.add(u"Could not read master %s's kerning: %s" % (self.ak.b(master), self.ak.html(exc)), "warning")
         family = u"%s" % (getattr(package, "tfn", None) or u"Font")
+        space = next((name for name in names if 0x20 in codes.get(name, ())), None)
+        spaces = [self.layer(other, space) for other in self.masters()] if space is not None else []
+        widths = [float(layer.advanceWidth) for layer in spaces if layer is not None]
         font = ProofFont(family, master, package.upm, names, codes, advance, kerning,
                          metric("ascender_value"), metric("descender_value"), lambda name: self.ink(master, name),
-                         lambda name: self.colored(master, name))
+                         lambda name: self.colored(master, name), widths[0] if widths else None)
         self.fonts[master] = font
         return font
 
