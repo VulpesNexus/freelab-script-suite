@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Add vertical metrics (vhea and vmtx, and VORG for a CFF font) to a font FontLab 7 exported.
 
 FontLab 7's export writes no vhea, vmtx, or VORG table, whatever the font holds (docs/VERTICAL.md). CJK

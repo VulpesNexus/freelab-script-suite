@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of FreeLab's Font Compare: glyphs matched, outlines, metrics, components, anchors, kerning,
 and features compared. Valid Python 2.7 and Python 3."""
 

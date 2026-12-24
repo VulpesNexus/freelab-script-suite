@@ -1,5 +1,7 @@
 #FLM: Feature Code
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab feature code, from FontLab's Scripts menu.
 
 Two kinds of OpenType code a font's glyph names alone do not settle:

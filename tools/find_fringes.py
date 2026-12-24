@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Find ClearType's colored fringes left in a screenshot of dark mode, and show where they are.
 
     python tools/find_fringes.py shot.png [more.png ...] [--out sheet.png] [--top 24] [--scale 5]

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Build the learned method's training set from the open-licensed fonts installed on this computer.
 
 For every installed font whose name table declares the SIL Open Font License or the Apache License,

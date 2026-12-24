@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of Feature Check's checks (its pure parts). Valid Python 2.7 and Python 3. The checks need
 fontTools: run_tests gives the 2.7 run the fontTools FontLab 7 ships (3.43) where FontLab is installed;
 without fontTools the tests that need it are skipped."""

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of FreeLab's Quick Overlay: the glyphs typed read, found in the font, with the glyphs their components
 draw, and copied into a new font named in the family. Valid Python 2.7 and Python 3."""
 

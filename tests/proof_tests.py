@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of FreeLab's Proof: glyph lines with their kerning, line breaking, pages with headers and
 footers, the strings of each section, and the choice of sample text. Valid Python 2.7 and Python 3."""
 

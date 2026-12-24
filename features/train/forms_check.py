@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Check Feature Code's forms on real fonts, offline: for each open-licensed font given (SIL Open Font
 License or Apache License, as kerning/train/dataset.py reads its license), make every form feature
 its glyph names call for, as Feature Code would on a font with no features, compile the code into

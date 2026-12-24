@@ -1,5 +1,7 @@
 #FLM: Family Audit
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab Family Audit, from FontLab's Scripts menu.
 
 The fonts of a family (or the masters of one font, or both) compared with one another, read-only:

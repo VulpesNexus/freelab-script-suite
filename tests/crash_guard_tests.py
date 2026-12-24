@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """The check for fonts FontLab 7.2 crashes on (a GPOS single adjustment of format 2 with no values), the fixed
 copy opened instead, and the question asked first, on tiny fonts built here (fontbytes). Python 2.7 and 3."""
 

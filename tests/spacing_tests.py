@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of FreeLab's auto spacing: the suggestions and how composites follow. Valid Python 2.7 and Python 3."""
 
 from __future__ import absolute_import, division, print_function

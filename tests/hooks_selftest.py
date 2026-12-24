@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Offline test of the native dark mode's hook wrappers (Python 3, Windows, FontLab 7 installed).
 
 FontLab's own Qt5Gui is loaded into this process and each wrapper is called on real Qt objects

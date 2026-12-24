@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Build Font Check's second set of orthographies (checks/language_orthographies.json): the languages
 Hyperglot does not describe, from other open sources, each row saying where it comes from.
 

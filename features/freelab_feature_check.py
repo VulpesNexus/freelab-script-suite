@@ -1,5 +1,7 @@
 #FLM: Feature Check
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab Feature Check, from FontLab's Scripts menu: checks a font's OpenType feature code (any font,
 made with FreeLab or not) for errors, code that does nothing, and what can be improved, and lists each
 finding for review. A fix is offered where one exists; a fix counts as safe only when the font's

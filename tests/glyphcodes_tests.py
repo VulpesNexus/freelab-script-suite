@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of the glyph code points FreeLab's tools read: every code point of a glyph, not FontLab's first
 alone (IBM Plex Sans JP encodes 日 at the Kangxi radical U+2F47 and at U+65E5, and FontLab's unicode
 gives the radical). Valid Python 2.7 and Python 3."""

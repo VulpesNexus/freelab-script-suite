@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later; Copyright (C) 2026 Vixen420 */
 /* FreeLab native dark mode: FontLab's own painting, mapped as FontLab hands its colors to Qt.
  *
  * The native engine is the script engine without its pixel effects. Qt's own widgets are darkened as

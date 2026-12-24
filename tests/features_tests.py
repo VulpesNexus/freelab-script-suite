@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of FreeLab Feature Code's forms (case, locl, fractions and figures, small capitals, stylistic
 sets) on synthetic glyph-name sets, and of its dialog run on fakes. Valid Python 2.7 and Python 3;
 the feature parser's checks run where fontTools is installed. (features/train/forms_check.py

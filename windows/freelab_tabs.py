@@ -1,5 +1,7 @@
 #FLM: Tab Docking
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab tab docking: FontLab's document tabs reorder and dock back the way Photoshop's do.
 
 FontLab 7 turns a tab into a window of its own whenever it is dropped anywhere, even on the tab

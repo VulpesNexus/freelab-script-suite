@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Learn how CJK fonts set their glyphs vertically, from the open-licensed fonts at hand (SIL Open Font
 License and Apache License fonts only, as kerning/train/dataset.py finds them, its corpus folders
 included: %LOCALAPPDATA%\\FreeLab\\corpus, where OFL fonts from Google Fonts were put).

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Count the letter pairs of kana, Armenian, Georgian, Cyrillic, Greek, and Devanagari text into
 kerning/script_pairs.txt, the pairs Auto Kerning lists under "Common pairs" for those scripts (Latin's
 come from andre-fuchs/kerning-pairs, kerning/common_pairs.txt).

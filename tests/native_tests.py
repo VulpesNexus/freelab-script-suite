@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests for the native pixel helper (darkmode/native/freelab_pixels.c), through ctypes (Python 3).
 
 They need the built DLL (tools/build-native.ps1). Without it they are skipped,

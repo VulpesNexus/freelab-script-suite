@@ -1,5 +1,7 @@
 #FLM: Font Compare
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab Font Compare, from FontLab's Scripts menu.
 
 Two open fonts, or two masters of one font, compared glyph by glyph, read-only:

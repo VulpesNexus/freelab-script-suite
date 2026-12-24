@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Which characters are letters, figures, and punctuation marks, for Feature Code's alternates that
 take turns: only they take turns, each looking back among its own kind.
 

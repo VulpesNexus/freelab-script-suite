@@ -1,5 +1,7 @@
 #FLM: Auto Spacing
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab auto spacing, from FontLab's Scripts menu.
 
 Suggests sidebearings for the drawn letters of the current master (Latin, Cyrillic, Greek, Armenian,

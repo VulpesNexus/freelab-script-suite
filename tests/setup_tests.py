@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """windows/freelab_setup.py: Scripts > FreeLab > Set Up FreeLab, on fixture files (Python 2.7 and 3).
 
 Nothing of FontLab's is touched: the startup script and the tools folder are temporary files.

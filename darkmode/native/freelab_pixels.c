@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later; Copyright (C) 2026 Vixen420 */
 /* FreeLab dark mode: map image lightness in place, keeping hue, saturation, and alpha.
  *
  * Same mapping as map_rgb() in freelab_dark_mode.py (OKLab lightness inverted

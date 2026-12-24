@@ -1,5 +1,7 @@
 #FLM: Dark Mode
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab dark mode for FontLab's interface.
 
 Run this file from FontLab's Scripts menu to switch dark mode on or off; the

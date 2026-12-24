@@ -1,5 +1,7 @@
 #FLM: CJK Vertical
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab CJK Vertical, from FontLab's Scripts menu.
 
 Applications lay vertical text out; a font needs three things of its own to be set in it well:

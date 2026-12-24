@@ -1,5 +1,7 @@
 #FLM: Tab Docking Settings
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab tab docking settings, from FontLab's Scripts menu.
 
 Two options: tabs released on or near the main tab bar dock there (and reorder that way), and tabs

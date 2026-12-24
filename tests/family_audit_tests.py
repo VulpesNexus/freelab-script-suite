@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of FreeLab's Family Audit: the sources and their names, each audit (glyph sets, compatibility,
 metrics and info, kerning, features), the reference chosen, the plan of Assemble as masters and the new
 font made from it (through fake FontLab calls), and the window built on a fake Qt. Valid Python 2.7 and

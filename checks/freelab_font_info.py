@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """The font info FreeLab keeps in step with its own writes: a helper module, no window of its own.
 
 A tool that adds glyphs or code points (Glyph Compose and its Glyph generation tab, Font Builder,

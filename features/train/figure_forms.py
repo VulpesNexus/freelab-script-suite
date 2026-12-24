@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Measure how open-licensed fonts draw their small figures, for Feature Code's figure builds: for each
 font of the corpus (SIL Open Font License or Apache License, as kerning/train/dataset.py reads its
 license) with lining default figures, its numerators, denominators, superiors, inferiors (by its GSUB

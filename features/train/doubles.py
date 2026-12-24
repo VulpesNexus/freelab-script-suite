@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """How often each letter, figure, and punctuation mark stands doubled in text (ll, ee, ss, 00, ..),
 for Feature Code's alternates that take turns: the characters that double most are listed first
 there, and start checked where the font has more characters with alternates than rules by character

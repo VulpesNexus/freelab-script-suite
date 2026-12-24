@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Run every FreeLab suite under Python 3, then the suites of the scripts FontLab runs under Python 2.7.
 
 FontLab 7 embeds Python 2.7, so the Python 2.7 run is part of the gate. Get that

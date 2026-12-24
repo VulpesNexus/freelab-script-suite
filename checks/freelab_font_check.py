@@ -1,5 +1,7 @@
 #FLM: Font Check
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab Font Check, from FontLab's Scripts menu.
 
 Three views of the current font; nothing in the font changes until a button that writes is clicked

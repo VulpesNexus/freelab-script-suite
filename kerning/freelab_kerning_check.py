@@ -1,5 +1,7 @@
 #FLM: Kerning Check
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab kerning check, from FontLab's Scripts menu (or Auto Kerning's Check kerning button).
 
 Three lists for the current font, each to review before anything changes:

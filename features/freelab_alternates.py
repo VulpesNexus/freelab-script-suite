@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab Feature Code's Stylistic alternates tab (loaded by freelab_feature_code.py; not a script of its own).
 
 Suggestions: the characters fonts give stylistic alternates most (features/alternates_model.json,

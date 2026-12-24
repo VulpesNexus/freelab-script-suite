@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Pack a release's ready-made folder into dist/FreeLab-Script-Suite-<version>.zip: the FreeLab folder as
 tools/install-fontlab.ps1 lays it out in FontLab's Scripts folder, with the three native libraries built
 (bin/: the pixel helper, the native dark mode engine, and the auto kerning core) and the setup script (freelab_setup.py), so that it is unpacked into the Scripts folder and set up

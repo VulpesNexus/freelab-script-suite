@@ -1,5 +1,7 @@
 #FLM: Set Up FreeLab
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab's setup from inside FontLab, for a copy dropped into the Scripts folder (a release's
 FreeLab-Script-Suite zip) with no installer run: Scripts > FreeLab > Set Up FreeLab.
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Learn which characters fonts put in the same kerning class, from the open-licensed fonts installed
 on this computer (the corpus of dataset.py: SIL Open Font License and Apache License fonts only).
 

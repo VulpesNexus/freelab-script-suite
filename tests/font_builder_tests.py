@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of Font Builder's sheets (their pure parts: layout, bands, finders, reading). Valid Python 2.7
 and Python 3."""
 from __future__ import absolute_import, division, print_function, unicode_literals

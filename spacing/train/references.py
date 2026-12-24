@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Learn how fonts space their straight and round references (H, O, l, n, o, zero; Armenian's vo and oh,
 capital and small; Georgian's in and on, Mkhedruli and Mtavruli), from the open-licensed fonts at hand (SIL Open Font License and Apache License fonts only, as kerning/train/dataset.py finds
 them, plus FreeLab's corpus folder, %LOCALAPPDATA%\\FreeLab\\corpus).

@@ -1,5 +1,7 @@
 #FLM: Proof
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab Proof, from FontLab's Scripts menu: a PDF proof of the current font, drawn from its own
 outlines.
 

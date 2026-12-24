@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of FreeLab's Glyph Compose (planning and placing marks) and feature code (ligatures and
 alternates that take turns). Valid Python 2.7 and Python 3; the feature parser's checks run where
 fontTools is installed."""

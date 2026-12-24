@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Which languages typeset with the no-break space (U+00A0) or the narrow no-break space (U+202F): Font Check's
 checks/space_conventions.json.
 

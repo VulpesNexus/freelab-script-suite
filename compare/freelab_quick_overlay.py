@@ -1,5 +1,7 @@
 #FLM: Quick Overlay
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab Quick Overlay, from FontLab's Scripts menu.
 
 FontLab's Overlay Fonts works again on the whole font of the window it is opened on at each change, in a time

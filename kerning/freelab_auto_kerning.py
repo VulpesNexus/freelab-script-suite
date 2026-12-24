@@ -1,5 +1,7 @@
 #FLM: Auto Kerning
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab auto kerning, from FontLab's Scripts menu.
 
 Suggests kerning for the pairs of the current font's current master, one script at a time (Latin,

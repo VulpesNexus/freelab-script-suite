@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Bitmap-to-outline tracing for font glyphs, in pure Python (2.7 and 3).
 
 The method follows the polygon-based tracing algorithm that Peter Selinger

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Build Font Check's language families and other names (checks/language_families.json) from Glottolog.
 
 Glottolog (Hammarström, Forkel, Haspelmath, and Bank; Max Planck Institute for Evolutionary

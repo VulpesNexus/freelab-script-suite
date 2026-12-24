@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tiny font files built by hand for the tests (Python 2.7 and 3): just the tables the GPOS check reads, as
 bytes, in an sfnt, a collection, a WOFF, or a WOFF2 (its "brotli" the identity, which the tests put in)."""
 

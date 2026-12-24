@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Where the open-licensed Japanese fonts put the dakuten and handakuten on their voiced kana (ga is ka with
 a dakuten, pa is ha with a handakuten), for Glyph Compose to build them.
 

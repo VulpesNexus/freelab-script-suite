@@ -1,5 +1,7 @@
 #FLM: Dark Mode Settings
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab dark mode settings, from FontLab's Scripts menu.
 
 Theme: dark, or automatic (dark while Windows apps are dark, FontLab's own light

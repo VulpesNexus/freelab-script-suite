@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of tools/add_vertical_metrics.py, the step that adds vhea and vmtx (and VORG) to a font FontLab
 exported. Python 3 with fontTools (the step runs outside FontLab)."""
 

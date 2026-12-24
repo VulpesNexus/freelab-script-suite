@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Which mark the open-licensed fonts draw on each letter Glyph Compose builds, against Unicode's
 canonical decomposition (Unicode decomposes Latvian's k with a comma below with a cedilla, and the
 Czech and Slovak d, t, l with an apostrophe-like caron with a caron).

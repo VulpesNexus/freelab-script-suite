@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Glyph Compose's recipe table for its Glyph generation tab: compose/glyph_generation.json.
 
 Three inputs, none shipped:

@@ -1,5 +1,7 @@
 #FLM: CJK Spacing
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab CJK Spacing, from FontLab's Scripts menu.
 
 Writes the OpenType code that sets a Japanese font's full-width kana and punctuation proportionally:

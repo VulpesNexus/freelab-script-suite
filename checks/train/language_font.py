@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Build Font Check's font, FreeLang, five files in checks/language_font (FreeLang-Essential.ttf,
 FreeLang-CJK.ttf, FreeLangPlus-General.ttf, FreeLangPlus-Mongolian-Tibetan.ttf, and
 FreeLangPlus-Duployan.ttf: the table FONTS, where a sixth would be one more entry): every

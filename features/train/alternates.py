@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Which characters fonts give stylistic alternates, from the open-licensed fonts of the corpus (SIL Open
 Font License or Apache License, as kerning/train/dataset.py reads their name table).
 

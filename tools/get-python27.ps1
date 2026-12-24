@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 # Fetch the Python Software Foundation's Python 2.7.18 (64-bit) NuGet package
 # into %LOCALAPPDATA%\FreeLab\python27, for testing dark mode under the
 # Python that FontLab 7 embeds. Nothing is installed: no registry, no PATH.

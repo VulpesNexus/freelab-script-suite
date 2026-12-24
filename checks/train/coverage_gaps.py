@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Write docs/COVERAGE-GAPS.md and checks/coverage_gaps.json: what Unicode's own data describes that Font
 Check does not check, each with the reason, and the fonts to consider for what FreeLang cannot draw.
 

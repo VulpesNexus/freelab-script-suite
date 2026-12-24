@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Which languages are worth covering first: Font Check's checks/high_value_languages.json, which its
 *Display* dropdown's *High-value languages only* keeps.
 

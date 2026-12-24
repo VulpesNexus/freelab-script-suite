@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of FreeLab's tab docking (where a dropped tab goes). Valid Python 2.7 and Python 3."""
 from __future__ import absolute_import, division, print_function
 

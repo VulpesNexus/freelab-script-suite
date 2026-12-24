@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Build Font Check's character sets that are not languages (checks/character_sets.json).
 
 Font Check lists these sets beside the languages, each covered by a definition that can be cited:

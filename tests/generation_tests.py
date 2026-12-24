@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of Glyph Compose's Glyph generation tab: its recipe table, the planning of each way on bare fonts
 (outlines as polygons, so turned and stretched boxes are exact), the row texts, and the writes against
 FontLab's objects stubbed. Valid Python 2.7 and Python 3."""

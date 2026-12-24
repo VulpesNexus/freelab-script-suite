@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of the font info FreeLab keeps in step with its writes (checks/freelab_font_info.py), and of Auto
 Kerning's before_changes and notify_changed asking for it. Valid Python 2.7 and Python 3."""
 

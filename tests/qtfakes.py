@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Fake PythonQt and fontlab modules for the dark-mode tests (Python 2.7 and 3).
 
 They follow PythonQt where it differs from PyQt: Qt properties such as

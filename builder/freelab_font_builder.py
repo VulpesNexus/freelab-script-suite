@@ -1,5 +1,7 @@
 #FLM: Font Builder
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab Font Builder, from FontLab's Scripts menu: makes template sheets to draw a font's glyphs on,
 in any app or on paper, and builds the glyphs from the sheets drawn.
 

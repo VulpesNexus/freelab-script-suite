@@ -1,5 +1,7 @@
 #FLM: Glyph Compose
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab Glyph Compose, from FontLab's Scripts menu (Diacritics until 2026-11-16).
 
 Its Diacritics tab (this module):

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Where a font's marks land as HarfBuzz shapes text with it: all its means at once (anchors, forms it
 substitutes, contextual positioning), so what is measured is what a reader sees.
 

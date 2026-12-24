@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Optional offscreen regression for the two tab effects. Run separately with Python 3 and PySide6."""
 
 import os

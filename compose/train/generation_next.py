@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Glyph Compose's Glyph generation tab, its next scope (2026-11-24): the characters, their recipes, and the
 figures they are placed by, added to compose/glyph_generation.json.
 

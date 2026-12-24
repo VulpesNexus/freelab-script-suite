@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Unit tests for freelab_trace, on synthetic bitmaps. Runs unchanged on
 Python 2.7 and 3: python trace_tests.py"""
 from __future__ import division, print_function

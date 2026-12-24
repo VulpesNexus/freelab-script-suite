@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Which scripts the learned method may be offered in: the rule train.py --export applies to the scores
 of designs the model never saw. Plain Python (no numpy), so that the tests read the rule itself.
 

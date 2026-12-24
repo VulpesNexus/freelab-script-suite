@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later; Copyright (C) 2026 Vixen420 */
 /* FreeLab auto kerning: the measuring core, for FontLab 7's Python (64-bit Windows).
  *
  * The method is halfkern's (https://github.com/behdad/halfkern, Copyright 2022 Google LLC,

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 # Build darkmode/native/freelab_pixels.c into a 64-bit DLL for FontLab's Python.
 #
 #   build-native.ps1 [-Out <path>] [-Hooks | -Kern]

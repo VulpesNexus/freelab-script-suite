@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 # Install FreeLab Script Suite's FontLab 7 tools for the current user, or remove them.
 #
 #   install-fontlab.ps1             copy the scripts and their data into FontLab 7's

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Build Font Check's language data (checks/language_coverage.json) from Hyperglot's database.
 
 Hyperglot (Rosetta Type, https://github.com/rosettatype/hyperglot) documents, for each language, the

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of Font Check's font (checks/language_font), five files that Qt falls back across (FreeLang
 Essential, CJK, and FreeLang+ General, Mongolian-Tibetan, and Duployan, the last four
 optional): together they have every character of checks/font_characters.json (the names, the other

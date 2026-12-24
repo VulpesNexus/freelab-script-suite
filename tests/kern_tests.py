@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Tests of FreeLab's auto kerning: the native core on synthetic glyphs, and the arithmetic around it.
 
 The core's tests need its DLL (tools/build-native.ps1 -Kern, or the installer). Without it they are

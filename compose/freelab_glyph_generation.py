@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """FreeLab Glyph Compose's Glyph generation tab (loaded by freelab_glyph_compose.py; not a script of its own).
 
 Lists the characters of its first scope the font lacks (spaces, hyphens and dashes, duplicates,

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Train the learned method on the training set (dataset.py), check it against the other methods on
 families it never saw, and export it for Auto Kerning.
 

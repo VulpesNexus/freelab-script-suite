@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Learn where fonts put their marks, from the open-licensed fonts installed on this computer (SIL Open
 Font License and Apache License fonts only, as kerning/train/dataset.py finds them).
 

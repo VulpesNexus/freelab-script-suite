@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vixen420
 """Which script each character belongs to, for the scopes of Feature Code's variant builder (every
 Latin glyph, every Cyrillic glyph, and so on: the scripts the open font has).
 
