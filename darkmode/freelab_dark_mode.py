@@ -6319,9 +6319,23 @@ def _install_hooks(app):
         state["engine"] = "script"  # falls back: dark mode still works, through effects
         _remove_hooks(app)  # never both engines at once
         return False
+    _watch_quit(app)
     _repaint_all(app)
     _core("QTimer").singleShot(NATIVE_SETTLE_MS, _native_settled)
     return True
+
+
+def _watch_quit(app):
+    """An ordinary quit while the engine settles clears the mark: it is no crash. Never raises."""
+    state = _state()
+    if state.get("quit_slot") is not None:
+        return
+    try:
+        slot = _timer_slot("_native_settled")  # (held in the session's state: PythonQt drops a slot no Python object holds)
+        if app.connect("aboutToQuit()", slot) is not False:
+            state["quit_slot"] = slot
+    except Exception as exc:
+        _note_error("native engine", exc)
 
 
 def _clear_native_pending():

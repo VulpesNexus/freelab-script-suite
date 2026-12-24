@@ -2006,6 +2006,16 @@ class EngineTests(DarkModeCase):
         self.assertEqual(self.settings().get("engine"), "script")
         self.assertNotIn("native_pending", self.settings())
 
+    def test_an_ordinary_quit_while_starting_keeps_the_native_engine(self):
+        self.patch("_hooks", lambda: FakeHooks())
+        self.patch("_palette_table", lambda palette: __import__("ctypes").c_uint32(0))
+        self.save(engine="native")
+        self.on()
+        self.assertTrue(self.settings().get("native_pending"))
+        qtfakes.QApplication.instance().emit("aboutToQuit()")
+        self.assertNotIn("native_pending", self.settings())
+        self.assertEqual(dm.engine_setting(self.settings()), "native")
+
     def test_native_engine_maps_no_pixels_of_what_fontlab_paints(self):
         hooks = FakeHooks()
         self.patch("_hooks", lambda: hooks)
