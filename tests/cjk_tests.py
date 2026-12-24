@@ -711,19 +711,39 @@ class StaleCodeTests(unittest.TestCase):
                 raise RuntimeError("transform refused")
             self._transform = value
 
-    def hangul(self, shapes_of):
-        """A write of Hangul alone, in one master, of the glyphs {name: [Shape]} (each moved 30, set 900 wide)."""
+    def component(self, name, *values, **refuse):
+        """A shape that draws a glyph, placed by a transform's six numbers."""
+        shape = self.Shape(refuse.get("refuse_from"))
+        shape.isComponent, shape.shapeData = True, type("Data", (), {"componentGlyph": name})()
+        shape._transform = self.Transform(*values)
+        return shape
+
+    def hangul(self, shapes_of, others={}):
+        """A write of Hangul alone, in one master, of the glyphs {name: [Shape]} (each moved 30, set 900 wide);
+        others: the font's glyphs that are no syllables."""
+        every = dict(shapes_of, **others)
         dialog, features = self.make({})
-        layers = dict((name, type("Layer", (), {"shapes": shapes, "advanceWidth": 1000.0})())
-                      for name, shapes in shapes_of.items())
-        glyphs = dict((name, type("Glyph", (), {"getLayerByName": lambda g, master, layer=layer: layer,
+        self.updated = []
+        layers = dict((name, type("Layer", (), {"shapes": shapes, "advanceWidth": 1000.0,
+                                                "update": lambda l, name=name: self.updated.append(name)})())
+                      for name, shapes in every.items())
+        glyphs = dict((name, type("Glyph", (), {"name": name, "getLayerByName": lambda g, master, layer=layer: layer,
                                                 "update": lambda g: None})()) for name, layer in layers.items())
         dialog.package.masters, dialog.package.master = ["Regular"], "Regular"
         dialog.package.findName = lambda name: glyphs.get(name)
+        dialog.package.fgPackage.glyphs = [type("Fg", (), {"name": name})() for name in sorted(every)]
+        dialog.hangul_glyphs = [(int(name[3:], 16), name) for name in sorted(shapes_of)]
+        dialog.ak.built_on = staticmethod(ak.built_on)
+        dialog.ak.glyph_names_linked = staticmethod(ak.glyph_names_linked)
+        self.named = []
+        for step in ("before_changes", "notify_changed"):
+            setattr(dialog.ak, step, staticmethod(
+                lambda fontlab, package, title, glyphs=(): self.named.append([glyph.name for glyph in glyphs])))
         dialog.palt_box = dialog.halt_box = type("Box", (), {"checked": False})()
         dialog.trims = []
-        dialog.hangul_chosen = lambda: [type("Choice", (), {"shape": "square"})()]
-        change = lambda name: type("Change", (), {"name": name, "shape": "square", "shift": 30.0, "advance": 900.0})()
+        dialog.hangul_chosen = lambda: [type("Choice", (), {"shape": cj.hangul_shape(code)})()
+                                        for code, _ in dialog.hangul_glyphs]
+        change = lambda name: type("Change", (), {"name": name, "shape": cj.hangul_shape(int(name[3:], 16)), "shift": 30.0, "advance": 900.0})()
         dialog.measure_hangul = lambda master, progress=None: [change(name) for name in sorted(shapes_of)]
         dialog.ak.error_sentence = staticmethod(ak.error_sentence)
         old = cj._qt
@@ -745,6 +765,37 @@ class StaleCodeTests(unittest.TestCase):
         self.assertNotIn(u"Wrote nothing.", texts)
         self.assertTrue(any(u"put back as it was" in text and u"glyphname:uniAC01" in text for text in texts), texts)
         self.assertTrue(any(kind == "error" and u"transform refused" in text for kind, text in self.logged))
+
+    def test_a_glyph_built_on_a_syllable_stays_as_drawn_and_is_named_to_fontlab(self):
+        """A component draws its glyph's outline: a circled syllable's moved inside its ring with the syllable, and
+        FontLab, told of the font alone, showed it only once the font was opened again (the fault Auto Spacing had,
+        live 2026-12-24)."""
+        circled = [self.component(u"ring"), self.component(u"uniAC00", 0.5, 0, 0, 0.5, 250, 200)]
+        turned = [self.component(u"uniAC00", 0, 1, -1, 0, 700, 10)]
+        both = [self.component(u"uniAC00"), self.Shape()]  # (각 of 가 and a drawn final)
+        layers = self.hangul({u"uniAC00": [self.Shape()], u"uniAC01": both, u"uniAC04": [self.Shape()]},
+                             {u"ring": [self.Shape()], u"uni326E": circled, u"turned": turned,
+                              u"uni326E.alt": [self.component(u"uni326E", 1, 0, 0, 1, 40, 0)]})
+        self.assertEqual([s.transform.values for s in circled], [(1, 0, 0, 1, 0, 0), (0.5, 0, 0, 0.5, 235, 200)],
+                         "set back by the syllable's 30 units at its own scale")
+        self.assertEqual(turned[0].transform.values, (0, 1, -1, 0, 700, -20))
+        self.assertEqual([s.transform.dx() for s in both], [0.0, 30.0], "moved by its own 30 units, not twice")
+        self.assertEqual(layers[u"uni326E.alt"].shapes[0].transform.dx(), 40.0, "built on one kept: nothing to set back")
+        self.assertEqual([layers[name].advanceWidth for name in (u"uniAC01", u"uni326E")], [900.0, 1000.0])
+        named = [u"uniAC00", u"uniAC01", u"turned", u"uni326E", u"uni326E.alt"]
+        self.assertEqual([sorted(names) for names in self.named], [sorted(named)] * 2, "before the write too, for Undo")
+        self.assertEqual(sorted(self.updated), sorted(named), "each layer's box read anew")
+        self.assertIn(("info", u"2 glyphs built on the syllables set stay as drawn."), self.logged)
+
+    def test_syllables_no_glyph_is_built_on_are_not_named(self):
+        self.hangul({u"uniAC00": [self.Shape()], u"uniAC01": [self.component(u"jamo")]}, {u"jamo": [self.Shape()]})
+        self.assertEqual(self.named, [[], []])
+        self.assertFalse(any(u"built on" in text for _, text in self.logged), self.logged)
+
+    def test_a_glyph_that_cannot_be_kept_as_drawn_is_named_in_the_log(self):
+        self.hangul({u"uniAC00": [self.Shape()]}, {u"uni326E": [self.component(u"uniAC00", refuse_from=1)]})
+        self.assertIn(("warning", u"Check %s: it is built on a syllable that moved, and FontLab did not let it stay as "
+                                  u"drawn." % ak.glyph_name_link(u"uni326E")), self.logged)
 
     def test_a_hangul_layer_that_cannot_be_put_back_is_named(self):
         layers = self.hangul({u"uniAC00": [self.Shape(refuse_from=2), self.Shape(refuse_from=1)]})

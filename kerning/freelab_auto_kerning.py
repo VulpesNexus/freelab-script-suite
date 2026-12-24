@@ -1974,6 +1974,19 @@ def begin_write(fontlab, package, title, log, glyphs=(), coverage=False):
         return False
 
 
+def built_on(parts, names):
+    """The glyphs built on these names, directly or through another (parts: {glyph: the glyphs its components
+    draw}), the nearest first. A write that moves or redraws a glyph's outline gives notify_changed the glyph
+    and these: told of the font alone, FontLab goes on giving a component its glyph's old outline (live,
+    2026-12-24: until told, a quoteleft made of quoteright went on drawing the old one)."""
+    known, found, more = set(names), [], True
+    while more:
+        more = sorted(name for name, used in parts.items() if name not in known and known.intersection(used))
+        known.update(more)
+        found.extend(more)
+    return found
+
+
 def notify_changed(fontlab, package, title, glyphs=(), added=None, coverage=False):
     """FontLab told of a script's changes, as one step of its History, and its windows redrawn; the
     write began with before_changes, so that Undo has something to go back to.

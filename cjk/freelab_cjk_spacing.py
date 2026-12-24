@@ -91,10 +91,10 @@ HANGUL_SYLLABLES, KANA = (0xAC00, 0xD7A3), (0x3041, 0x30FF)
 READ_STEP, HANGUL_STEP, LIST_STEP, PREVIEW_STEP = (u"Reading the font", u"Measuring Hangul", u"Listing",
                                                    u"Drawing the previews")
 LIST_STEPS = ((READ_STEP, 0.55), (HANGUL_STEP, 0.75), (LIST_STEP, 0.95), (PREVIEW_STEP, 1.0))
-UNDO_STEP, CODE_STEP, WIDTHS_STEP, UPDATE_STEP, COMPILE_STEP = (u"Opening an undo step", u"Writing the code",
-                                                                u"Setting Hangul widths", u"Updating the font",
-                                                                u"Compiling")
-WRITE_STEPS = ((UNDO_STEP, 0.05), (CODE_STEP, 0.15), (WIDTHS_STEP, 0.8), (UPDATE_STEP, 0.9), (COMPILE_STEP, 1.0))
+PARTS_STEP, CODE_STEP, WIDTHS_STEP, UPDATE_STEP, COMPILE_STEP = (u"Reading the components", u"Writing the code",
+                                                                 u"Setting Hangul widths", u"Updating the font",
+                                                                 u"Compiling")
+WRITE_STEPS = ((PARTS_STEP, 0.05), (CODE_STEP, 0.15), (WIDTHS_STEP, 0.8), (UPDATE_STEP, 0.9), (COMPILE_STEP, 1.0))
 PUMP_EVERY = 50  # glyphs read between two calls to the progress (it lets events through at most every 0.1 s)
 LIST_AGAIN = u"freelab:list-again"  # the status line's link once a listing was stopped
 # The Cancel button's own line (ak.cancel_button): what a stop leaves (listing_stopped; Hangul measured: the
@@ -1187,6 +1187,34 @@ def put_back_layer(layer, shapes, saved, QtGui):
         return False
 
 
+def component_name(shape):
+    """The name of the glyph a component draws, or None for an outline of the glyph's own."""
+    try:
+        return u"%s" % shape.shapeData.componentGlyph if shape.isComponent and shape.shapeData.componentGlyph else None
+    except Exception:
+        return None
+
+
+def kept_transform(values, shift):
+    """A component's transform (six numbers: transform_values) once the outline it draws moved right by shift in
+    its own glyph: the ink stays where it was, whatever the component's scale or turn."""
+    m11, m12, m21, m22, dx, dy = values
+    return m11, m12, m21, m22, dx - m11 * shift, dy - m12 * shift
+
+
+def built_on_lines(kept, unkept, bold, linked):
+    """The log's lines, [(text, kind)], on the glyphs built on the syllables set: those kept as drawn counted,
+    those FontLab refused to set back named, to check."""
+    lines = []
+    if kept:
+        lines.append((u"%s built on the syllables set %s as drawn." % (
+            bold(counted(len(kept), u"glyph")), u"stays" if len(kept) == 1 else u"stay"), "info"))
+    if unkept:
+        lines.append((u"Check %s: %s built on a syllable that moved, and FontLab did not let %s stay as drawn." % (
+            linked(unkept), u"it is" if len(unkept) == 1 else u"each is", u"it" if len(unkept) == 1 else u"them"), "warning"))
+    return lines
+
+
 def hangul_note(count, where, bold=lambda text: text):
     """The status line's sentence about the font's Hangul syllables (count of them; where: the setting
     to look under, as shown; bold: how the count is set off), u"" for a font without any. It follows
@@ -2126,6 +2154,7 @@ class CJKSpacingDialog(object):
         self.ak.busy_start(self, CODE_STEP, stoppable=False)
         outcome = None
         try:
+            self.read_built_on(package)  # (before the code is compared: events are let through)
             outcome = self.write_parts(package, features, new)
         finally:
             asked_to_stop = self.ak.busy_stopping(self)  # (Esc, Close, a tool, an arrow, during the write)
@@ -2164,6 +2193,8 @@ class CJKSpacingDialog(object):
                 self.ak.b(counted(syllables, u"syllable width", u"syllable widths")),
                 u"in every master" if error is None else u"before it stopped (the others are as they were)",
                 u" <i>Edit &gt; Undo</i> takes it back." if undo else u""), "done")
+            for text, kind in built_on_lines(self.hangul_kept, self.hangul_unkept, self.ak.b, self.ak.glyph_names_linked):
+                self.log.add(text, kind)
         if not written and not syllables and not (failed is not None and not failed[2]):
             self.log.add(u"Wrote nothing.")
         if not getattr(status, "ok", True):
@@ -2206,9 +2237,10 @@ class CJKSpacingDialog(object):
             return None
         written, error, syllables = [], None, 0
         self.hangul_written, self.hangul_failed = 0, None  # (write_hangul's, kept as it goes)
+        self.hangul_moved, self.hangul_kept, self.hangul_unkept = {}, [], []
         shapes = set(c.shape for c in self.hangul_chosen())
         try:
-            self.ak.before_changes(self.fontlab, package, u"FreeLab CJK Spacing")
+            self.ak.before_changes(self.fontlab, package, u"FreeLab CJK Spacing", self.glyphs_named(package))
         except getattr(self.ak, "HistoryError", ()) as exc:  # (nothing written: Undo could not take it back)
             self.log.add(u"%s" % (exc,), "error")
             return None
@@ -2224,13 +2256,74 @@ class CJKSpacingDialog(object):
         except Exception as exc:
             error = exc
             syllables = self.hangul_written  # (those set before the error: said, not lost)
+        self.keep_built_on(package)
         self.step(WRITE_STEPS, UPDATE_STEP, 0.0, False)
-        status = self.ak.notify_changed(self.fontlab, package, u"FreeLab CJK Spacing")
+        glyphs = self.glyphs_named(package)
+        status = self.ak.notify_changed(self.fontlab, package, u"FreeLab CJK Spacing", glyphs)
+        for glyph in glyphs:  # (their layers' boxes measured anew: FontLab keeps a composite's old one)
+            for master in self.hangul_parts:
+                try:
+                    glyph.getLayerByName(master).update()
+                except Exception:
+                    pass  # (a redraw)
         compiled = u""
         if written:
             self.step(WRITE_STEPS, COMPILE_STEP, 0.0, False)
             compiled = self.ak.compiled_note(self.compile_box, self.log)
         return written, syllables, status, error, compiled
+
+    def read_built_on(self, package):
+        """What is built on the syllables a write is to set, read before it: self.hangul_parts, {master: {glyph:
+        the glyphs its components draw}}, and self.hangul_names, the syllables some glyph is built on, then those
+        glyphs (the shared built_on). Both empty for a write that sets no syllable."""
+        self.hangul_parts, self.hangul_names = {}, []
+        shapes = set(c.shape for c in self.hangul_chosen())
+        if not shapes:
+            return
+        masters, every, used = list(package.masters) or [package.master], list(package.fgPackage.glyphs), {}
+        for number, fg in enumerate(every):
+            if number % PUMP_EVERY == 0:
+                self.step(WRITE_STEPS, PARTS_STEP, number / float(len(every)), False)
+            name = u"%s" % fg.name
+            glyph = package.findName(name)
+            for master in masters:
+                layer = glyph.getLayerByName(master) if glyph is not None else None
+                parts = [part for part in map(component_name, layer.shapes) if part] if layer is not None else []
+                if parts:
+                    self.hangul_parts.setdefault(master, {})[name] = parts
+                    used.setdefault(name, set()).update(parts)
+        parts_used = set().union(*used.values()) if used else set()
+        names = [u"%s" % name for code, name in self.hangul_glyphs if hangul_shape(code) in shapes and name in parts_used]
+        self.hangul_names = names + self.ak.built_on(used, names)
+
+    def glyphs_named(self, package):
+        """The font's glyphs a write of Hangul names to FontLab beside the font (read_built_on's). The other
+        syllables need no naming: no component draws them."""
+        found = [package.findName(name) for name in self.hangul_names]
+        return [glyph for glyph in found if glyph is not None and not getattr(glyph, "isNull", False)]
+
+    def keep_built_on(self, package):
+        """The glyphs built on the syllables moved kept as drawn (a circled syllable, its ring drawn around it):
+        a component draws its glyph's outline, so it moved inside them; each such component is set back by as much.
+        A syllable built on another one keeps its own move alone. self.hangul_kept: the names of the glyphs kept
+        (no syllable set among them); self.hangul_unkept: of those FontLab refused."""
+        if not self.hangul_moved:
+            return
+        QtCore, QtGui = _qt()
+        kept, unkept = set(), set()
+        for master, parts in self.hangul_parts.items():
+            moved = self.hangul_moved.get(master, {})
+            for name in sorted(name for name, used in parts.items() if any(moved.get(part) for part in used)):
+                kept.add(name)
+                try:
+                    for shape in package.findName(name).getLayerByName(master).shapes:
+                        shift = moved.get(component_name(shape))
+                        if shift:
+                            shape.transform = QtGui.QTransform(*kept_transform(transform_values(shape.transform), shift))
+                except Exception:
+                    unkept.add(name)
+        syllables = set(name for moved in self.hangul_moved.values() for name in moved)
+        self.hangul_kept, self.hangul_unkept = sorted(kept - unkept - syllables), sorted(unkept)
 
     def write_hangul(self, package, shapes, progress=None):
         """Each chosen syllable set anew in every master (each measured on its own): its shapes moved
@@ -2241,9 +2334,10 @@ class CJKSpacingDialog(object):
         "Wrote nothing" over the syllables already set (rest review 2, finding 3). So the count is kept as it
         goes (self.hangul_written, read by the caller when this raises), each layer's shapes and width are saved
         before it is set, and a layer whose write raised is put back, read back, and named (self.hangul_failed:
-        (glyph name, master, whether it was put back))."""
+        (glyph name, master, whether it was put back)). Each move is noted in self.hangul_moved, {master: {name:
+        its shift}}, for the glyphs built on it (keep_built_on)."""
         QtCore, QtGui = _qt()
-        self.hangul_written, self.hangul_failed = 0, None
+        self.hangul_written, self.hangul_failed, self.hangul_moved = 0, None, {}
         masters = list(package.masters) or [package.master]
         for number, master in enumerate(masters):
             share = lambda part: progress((number + part) / float(len(masters))) if progress is not None else None
@@ -2276,6 +2370,7 @@ class CJKSpacingDialog(object):
                     glyph.update()
                 except Exception:
                     pass
+                self.hangul_moved.setdefault(master, {})[u"%s" % change.name] = change.shift
                 self.hangul_written += 1
         return self.hangul_written
 

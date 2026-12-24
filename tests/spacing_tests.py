@@ -890,6 +890,11 @@ class HistoryFailureTests(unittest.TestCase):
         self.assertEqual(told, [named, named], "before the change too, for Undo")
         self.assertEqual(updated, named[1:], "each layer's box read anew, once the step is made")
 
+    def test_what_is_built_on_a_glyph_is_found_through_others_and_round_a_loop(self):
+        parts = {"b": ["a"], "c": ["b", "x"], "d": ["y"], "a": ["c"]}
+        self.assertEqual(ak.built_on(parts, ["a"]), ["b", "c"])
+        self.assertEqual(ak.built_on(parts, []), [])
+
     def test_cancel_is_grayed_while_it_spaces(self):
         # (the review of 2026-11-24: Cancel usable only while work that can stop runs; a write is one History step)
         dialog, steps = self.dialog(refuse_before=False, refuse_after=False)

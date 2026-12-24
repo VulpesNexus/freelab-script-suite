@@ -1620,16 +1620,10 @@ class AutoSpacingDialog(object):
 
     def glyphs_reached(self, names):
         """The font's glyphs of these names, then those built on them, directly or through another. A write names
-        them all to FontLab, not the font alone: only then does FontLab give a component its glyph's new outline
-        (live, 2026-12-24: until told, a quoteleft made of quoteright went on drawing the old one)."""
+        them all to FontLab, not the font alone (the shared built_on)."""
         parts = dict((name, [entry[0]] + list(entry[1])) for name, entry in getattr(self, "composites", {}).items())
         parts.update(getattr(self, "mixed", {}))
-        reached, known, more = [], set(), list(names)
-        while more:
-            reached.extend(more)
-            known.update(more)
-            more = sorted(name for name, used in parts.items() if name not in known and known.intersection(used))
-        found = [self.package.findName(name) for name in reached]
+        found = [self.package.findName(name) for name in list(names) + self.ak.built_on(parts, names)]
         return [glyph for glyph in found if glyph is not None and not glyph.isNull]
 
     def after_writing(self, glyphs=()):
