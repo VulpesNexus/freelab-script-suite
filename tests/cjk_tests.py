@@ -229,6 +229,12 @@ class OwnCodeTests(unittest.TestCase):
         text = u"feature palt {\n  pos [uni3001\n       uni3002] <0 0 -500 0>;\n} palt;\n"
         self.assertEqual(sorted(cj.font_positioned("palt", text)), [u"uni3001", u"uni3002"])
 
+    def test_a_comment_ends_at_any_line_break(self):
+        """Read whole, code with an old Mac's line breaks lost every rule after its first comment."""
+        text = u"feature palt {\n  # own values\n  pos uni3001 <0 0 -500 0>;\n} palt;\n"
+        for line_break in (u"\n", u"\r\n", u"\r"):
+            self.assertEqual(sorted(cj.font_positioned("palt", text.replace(u"\n", line_break))), [u"uni3001"], repr(line_break))
+
     def test_the_fonts_own_single_positions_are_found(self):
         self.assertEqual(sorted(cj.font_positioned("palt", self.OLD)), [u"uni3042", u"uni3044", u"uni3046"],
                          "not FreeLab's block, not an undefined class")

@@ -794,7 +794,7 @@ LOOKUP_USE = re.compile(u"^\\s*lookup\\s+([A-Za-z0-9_.\\-]+)\\s*$")
 
 
 def without_comments(text):
-    return re.sub(u"#[^\\n]*", u"", text or u"")
+    return re.sub(u"#[^\\r\\n]*", u"", text or u"")
 
 
 def code_classes(text):
