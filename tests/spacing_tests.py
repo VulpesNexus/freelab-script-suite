@@ -813,6 +813,9 @@ class HistoryFailureTests(unittest.TestCase):
             def setFlag(self, flag, value):
                 pass
 
+            def findName(self, name):
+                return None
+
         dialog = sp.AutoSpacingDialog.__new__(sp.AutoSpacingDialog)
         dialog.ak, dialog.busy, dialog.package, dialog.master = ak, False, Package(), "Regular"
         dialog.fontlab = type("FontLab", (), {"flItems": Items()})()
@@ -861,6 +864,31 @@ class HistoryFailureTests(unittest.TestCase):
         self.assertEqual(self.busy_calls[0][0], "start")
         self.assertEqual(self.busy_calls[-1][0], "end")
         self.assertFalse(any(stoppable for name, _, _, stoppable in self.busy_calls if name in ("start", "progress")))
+
+    def test_the_glyphs_spaced_and_those_built_on_them_are_named_to_fontlab(self):
+        """Told of the font alone, FontLab went on giving the old outlines inside the glyphs built on those
+        spaced, and a layer its old box (live, 2026-12-24)."""
+        dialog, steps = self.dialog(refuse_before=False, refuse_after=False)
+        told, updated, notify = [], [], dialog.fontlab.flItems.notifyChangesApplied
+
+        def notify_changes(title, objects, recursive):
+            told.append([getattr(thing, "name", "the font") for thing in objects])
+            del updated[:]
+            notify(title, objects, recursive)
+        dialog.fontlab.flItems.notifyChangesApplied = notify_changes
+
+        def glyph(name):
+            layer = type("Layer", (), {"update": lambda _: updated.append(name)})()
+            return type("Glyph", (), {"name": name, "isNull": False, "update": lambda _: None,
+                                      "getLayerByName": lambda _, master: layer})()
+        dialog.package.findName = glyph
+        dialog.composites = {"Tbar": ("T", ["hyphen"], 1.0), "Tbaracute": ("Tbar", ["acute"], 1.0), "eacute": ("e", ["acute"], 1.0)}
+        dialog.mixed = {"Tstroke": ["T"]}
+        dialog.apply()
+        self.assertEqual(steps, [u"FreeLab Auto Spacing (before)", u"FreeLab Auto Spacing"])
+        named = ["the font", "T", "Tbar", "Tstroke", "Tbaracute"]
+        self.assertEqual(told, [named, named], "before the change too, for Undo")
+        self.assertEqual(updated, named[1:], "each layer's box read anew, once the step is made")
 
     def test_cancel_is_grayed_while_it_spaces(self):
         # (the review of 2026-11-24: Cancel usable only while work that can stop runs; a write is one History step)
@@ -934,7 +962,8 @@ class WriteFailureTests(unittest.TestCase):
     def failing(self, layer):
         dialog, steps = self.helper.dialog(refuse_before=False, refuse_after=False)
         del dialog.write_spacings  # (the real one)
-        glyph = type("Glyph", (), {"getLayerByName": lambda g, master: layer, "update": lambda g: None})()
+        glyph = type("Glyph", (), {"isNull": False, "getLayerByName": lambda g, master: layer,
+                                    "update": lambda g: None})()
         dialog.package.findName = lambda name: glyph
         dialog.listed[0].changes = lambda tolerance: (15.0, -5.0)  # (looser on the left, tighter on the right)
         dialog.apply()

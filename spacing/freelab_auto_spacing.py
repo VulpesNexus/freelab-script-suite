@@ -1363,7 +1363,9 @@ class AutoSpacingDialog(object):
         totals, stale, error, moved = {}, 0, None, []
         passes, again, measured_again, unread = 0, 0, 0, False
         self.write_failed = None  # (the glyph whose write raised, and whether it was put back: write_spacings)
-        if not self.ak.begin_write(self.fontlab, self.package, u"FreeLab Auto Spacing", self.log):
+        names = [s.name for s in chosen]
+        if not self.ak.begin_write(self.fontlab, self.package, u"FreeLab Auto Spacing", self.log,
+                                   self.glyphs_reached(names)):
             return  # (nothing written: the reason in the log)
         self.busy = True
         # Under the window's top-row progress, never stoppable: one step of the History, never half written
@@ -1415,7 +1417,7 @@ class AutoSpacingDialog(object):
                 self.busy = False
             self.write_span = (units - 1, units)
             self.write_progress(UPDATE_STEP, 0.0)
-            status = self.after_writing()
+            status = self.after_writing(self.glyphs_reached(names))
             asked_to_stop = self.ak.busy_stopping(self)  # (Esc, Close, a tool, an arrow, during the write)
         finally:
             self.ak.busy_end(self)
@@ -1513,7 +1515,7 @@ class AutoSpacingDialog(object):
                 if left:
                     shift = QtGui.QTransform()
                     shift.translate(left, 0)
-                    layer.applyTransform(shift)  # the outline's nodes move (checked in FontLab 7.2)
+                    layer.applyTransform(shift)  # (FontLab 7.2 keeps a shift as the shapes' offsets: live, 2026-12-24)
                 layer.advanceWidth = width_now + left + right
             except Exception:
                 self.write_failed = (s.name, put_back_sides(layer, left_now, width_now, QtGui))
@@ -1616,9 +1618,31 @@ class AutoSpacingDialog(object):
         except Exception:
             pass
 
+    def glyphs_reached(self, names):
+        """The font's glyphs of these names, then those built on them, directly or through another. A write names
+        them all to FontLab, not the font alone: only then does FontLab give a component its glyph's new outline
+        (live, 2026-12-24: until told, a quoteleft made of quoteright went on drawing the old one)."""
+        parts = dict((name, [entry[0]] + list(entry[1])) for name, entry in getattr(self, "composites", {}).items())
+        parts.update(getattr(self, "mixed", {}))
+        reached, known, more = [], set(), list(names)
+        while more:
+            reached.extend(more)
+            known.update(more)
+            more = sorted(name for name, used in parts.items() if name not in known and known.intersection(used))
+        found = [self.package.findName(name) for name in reached]
+        return [glyph for glyph in found if glyph is not None and not glyph.isNull]
+
     def after_writing(self, glyphs=()):
-        """notify_changed's WriteStatus."""
-        return self.ak.notify_changed(self.fontlab, self.package, u"FreeLab Auto Spacing", glyphs)
+        """notify_changed's WriteStatus; the glyphs' layers told to measure their boxes anew (FontLab kept a
+        composite's old one)."""
+        status = self.ak.notify_changed(self.fontlab, self.package, u"FreeLab Auto Spacing", glyphs)
+        for glyph in glyphs:
+            try:
+                glyph.getLayerByName(self.master).update()
+            except Exception:
+                pass  # (a redraw)
+            self.touched(glyph)
+        return status
 
     def show(self):
         QtCore, QtGui = _qt()
