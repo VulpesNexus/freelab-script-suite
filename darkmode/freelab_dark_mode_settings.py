@@ -183,7 +183,7 @@ def _run(dialog, watch, slots, dm):
         native_ready = os.path.isfile(dm.hooks_path())
         for key, label in ENGINES:
             if key == "native" and not native_ready:
-                label += " (not installed: run tools\\install-fontlab.ps1)"
+                label += " (not installed: install FreeLab again)"
             button = QRadioButton(label)
             button.setChecked(key == engine)
             button.setEnabled(key != "native" or native_ready)

@@ -6198,7 +6198,7 @@ def _hooks():
         return lib
     path = hooks_path()
     if not os.path.isfile(path):
-        raise RuntimeError("the native engine's library is missing: %s (tools/install-fontlab.ps1 builds it)" % path)
+        raise RuntimeError("the native engine's library is missing: %s (install FreeLab again to get it)" % path)
     import ctypes
     lib = load_library(path, ctypes.PyDLL)  # keeps the interpreter lock: the wrappers never call back into Python
     if lib.freelab_hooks_version() != HOOKS_VERSION * 1000 + NATIVE_VERSION:

@@ -404,7 +404,7 @@ class Core(object):
         self.ctypes = ctypes
         path = path or kern_library_path()
         if not os.path.isfile(path):
-            raise RuntimeError("the auto kerning library is missing: %s (tools/install-fontlab.ps1 builds it)" % path)
+            raise RuntimeError("the auto kerning library is missing: %s (install FreeLab again to get it)" % path)
         lib = load_library(path)
         if lib.freelab_kern_version() != KERN_VERSION:
             raise RuntimeError("the auto kerning library is another version")
@@ -12133,7 +12133,7 @@ class ClassDialog(object):
                 label.clear()
 
     def set_exception_value(self, value):
-        """The selected pair's own value set by hand (never past 0, as suggested): drawn again, its row
+        """The selected pair's own value set by hand (past 0 too: only what is suggested never is): drawn again, its row
         shown and checked."""
         QtCore, QtGui = _qt()
         exception = self.selected_exception()

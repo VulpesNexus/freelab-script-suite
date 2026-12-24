@@ -6908,7 +6908,7 @@ class LearnedGateTests(unittest.TestCase):
 
     def test_beating_no_kerning_is_a_switch_left_off(self):
         # Devanagari as scored on 2026-11-14: closer than the default, but not than leaving the pairs alone
-        self.assertFalse(self.gate.BEAT_NO_KERNING, "the decision, pending: the suggestion stays in Devanagari")
+        self.assertFalse(self.gate.BEAT_NO_KERNING, "off: the suggestion stays in Devanagari")
         devanagari = self.summary((4.0, 25.7), (12.2, 36.9), (4.8, 26.0))
         self.assertEqual(self.gate.reasons("devanagari", devanagari, 11), [])
         self.assertEqual(self.gate.reasons("devanagari", devanagari, 11, beat_no_kerning=True),
