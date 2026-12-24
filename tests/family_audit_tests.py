@@ -284,6 +284,21 @@ class CompatibilityTests(unittest.TestCase):
         self.assertEqual(fa.compatibility_line(report), u"No glyph is in two sources: there is nothing to compare.")
 
 
+class AssemblyCodeTests(unittest.TestCase):
+    def test_a_code_point_goes_to_one_glyph_where_the_sources_name_it_differently(self):
+        """Both got it, and which glyph a text shows then hangs on the glyphs' order."""
+        regular, bold = source(u"Regular", [(u"eacute", [0xE9])]), source(u"Bold", [(u"uni00E9", [0xE9])])
+        plan = fa.plan_assembly([bold, regular], regular.key)
+        self.assertEqual(plan.codes, {u"eacute": [0xE9], u"uni00E9": []})
+        self.assertIn(u"Code points another glyph of the new font has already: not given to uni00E9 too.", plan.notes)
+
+    def test_a_code_point_a_source_gives_two_glyphs_is_copied(self):
+        glyphs = [(u"Delta", [0x394]), (u"increment", [0x394])]
+        plan = fa.plan_assembly([source(u"Regular", glyphs), source(u"Bold", glyphs)], (u"Regular", u"Regular"))
+        self.assertEqual(plan.codes, {u"Delta": [0x394], u"increment": [0x394]})
+        self.assertFalse([note for note in plan.notes if u"already" in note])
+
+
 class InfoTests(unittest.TestCase):
     def test_fields_grouped_by_what_should_match(self):
         regular = source(u"Regular", {}, info={"family": u"Sans", "style": u"Regular", "version": u"1.002", "upm": 1000.0,

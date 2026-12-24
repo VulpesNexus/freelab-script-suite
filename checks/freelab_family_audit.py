@@ -1051,6 +1051,25 @@ def plan_assembly(sources, reference_key, compatibility=None):
         plan.codes[name] = sorted(set(codes_of[having[0].key][name]))
         if len(set(tuple(sorted(set(codes_of[s.key][name]))) for s in having)) > 1:
             conflicts.append(name)
+    # A code point the sources give glyphs of other names (eacute in one, uni00E9 in another): the first glyph
+    # in the new font's order keeps it, the reference's. One that a source itself gives two glyphs is copied
+    doubled = set()
+    for s in ordered:
+        holders = {}
+        for name, codes in s.glyphs:
+            for code in set(codes):
+                holders.setdefault(code, []).append(name)
+        for code, names in holders.items():
+            doubled.update((code, frozenset((a, b))) for a in names for b in names if a != b)
+    taken, twice = {}, []
+    for name in plan.order:
+        kept = [code for code in plan.codes[name] if taken.setdefault(code, name) == name
+                or (code, frozenset((taken[code], name))) in doubled]
+        if len(kept) < len(plan.codes[name]):
+            twice.append(name)
+            plan.codes[name] = kept
+    if twice:
+        plan.notes.append(u"Code points another glyph of the new font has already: not given to %s too." % names_text(twice))
     if conflicts:
         plan.notes.append(u"Code points that differ between the sources: the %s of %s kept (%s)." % (
             u"glyph's" if len(conflicts) == 1 else u"glyphs'", reference.label, names_text(conflicts)))
