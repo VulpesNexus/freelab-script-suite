@@ -266,7 +266,7 @@ def undated(prefix):
     """A feature prefix without the time in FontLab's heading. FontLab makes up the prefix of a font with no feature
     code anew at each read, the minute in it ("# Generated on: 2026-12-24 22:2"): a minute after the code was read, it
     was taken for an edit made since, and nothing was written (live, 2026-12-24)."""
-    return re.sub(u"(?m)^# Generated on:.*$", u"", prefix)
+    return re.sub(r"(?m)^# Generated on:.*$", "", prefix)  # (in Python 2.7 bytes and unicode text alike)
 
 
 def comment_tokens(text):

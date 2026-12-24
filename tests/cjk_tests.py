@@ -720,17 +720,19 @@ class StaleCodeTests(unittest.TestCase):
         shape._transform = self.Transform(*values)
         return shape
 
-    def hangul(self, shapes_of, others={}):
+    def hangul(self, shapes_of, others={}, layer_of=None):
         """A write of Hangul alone, in one master, of the glyphs {name: [Shape]} (each moved 30, set 900 wide);
-        others: the font's glyphs that are no syllables."""
+        others: the font's glyphs that are no syllables; layer_of: FontLab's getLayerByName, where a test needs its own."""
         every = dict(shapes_of, **others)
         dialog, features = self.make({})
         self.set_anew = []  # (the layers updated before FontLab was told of the write; self.updated: since)
         layers = dict((name, type("Layer", (), {"shapes": shapes, "advanceWidth": 1000.0,
                                                 "update": lambda l, name=name: self.updated.append(name)})())
                       for name, shapes in every.items())
-        glyphs = dict((name, type("Glyph", (), {"name": name, "getLayerByName": lambda g, master, layer=layer: layer,
-                                                "update": lambda g: None})()) for name, layer in layers.items())
+        given = layer_of or (lambda glyph, master, layer=None: layer)
+        glyphs = dict((name, type("Glyph", (), {
+            "name": name, "getLayerByName": lambda g, master, layer=layer: given(g, master, layer),
+            "update": lambda g: None})()) for name, layer in layers.items())
         dialog.package.masters, dialog.package.master = ["Regular"], "Regular"
         dialog.package.findName = lambda name: glyphs.get(name)
         dialog.package.fgPackage.glyphs = [type("Fg", (), {"name": name})() for name in sorted(every)]
@@ -795,6 +797,20 @@ class StaleCodeTests(unittest.TestCase):
         self.assertEqual(sorted(self.updated), sorted(named), "and, with their glyphs' new outlines, those of components")
         self.assertEqual(self.laid_out, [self.updated], "then the Glyph tab's text, once, by the new widths")
         self.assertIn(("info", u"2 glyphs built on the syllables set stay as drawn."), self.logged)
+
+    def test_a_layer_that_cannot_be_had_after_the_write_loses_nothing(self):
+        """(found by reading: an error there, once the font was changed, would have left the log without a line)"""
+        ring = [self.component(u"uniAC00")]
+        real, asked = self.component, []
+
+        def refusing(glyph, master, layer=None):
+            asked.append(master)
+            if self.updated or len(self.named) > 1:  # (once FontLab was told of the write)
+                raise RuntimeError("no such layer")
+            return layer
+        self.hangul({u"uniAC00": [self.Shape()]}, {u"uni326E": ring}, layer_of=refusing)
+        self.assertTrue(asked)
+        self.assertTrue(any(u"Set 1 syllable width in every master" in text for _, text in self.logged), self.logged)
 
     def test_syllables_no_glyph_is_built_on_are_not_named(self):
         self.hangul({u"uniAC00": [self.Shape()], u"uniAC01": [self.component(u"jamo")]}, {u"jamo": [self.Shape()]})
@@ -1118,6 +1134,15 @@ class ReaderLoadingTests(unittest.TestCase):
         logged = []
         self.window(logged).update_buttons()
         self.assertEqual(logged, [])
+
+
+    def test_a_reader_without_what_is_called_now_is_refused(self):
+        """(a Feature Code script older than undated, which the prefix is read through)"""
+        reader = cj.feature_code()
+        self.addCleanup(setattr, reader, "undated", reader.undated)
+        del reader.undated
+        self.assertIsNone(cj.feature_code_or_none())
+        self.assertIn(u"without undated", cj.feature_code_problem(u"CJK Spacing"))
 
 
 class ReplacedModuleTests(unittest.TestCase):

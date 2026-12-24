@@ -1357,10 +1357,11 @@ class AlternatesPage(object):
                 for shape in target.shapes:
                     shape.applyTransform(transform)
             target.advanceWidth = layer.advanceWidth
-            try:  # (measured anew: FontLab keeps the old box of a variant built again in place, live 2026-12-24)
-                target.update()
+        for master in masters:  # (measured anew: FontLab keeps the old box of a variant built again in place, or
+            try:  # emptied, live 2026-12-24)
+                made.getLayerByName(master).update()
             except Exception:
-                pass
+                pass  # (no layer in this master)
         return made
 
     def same_font(self):

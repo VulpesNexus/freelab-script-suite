@@ -3402,12 +3402,6 @@ class FontBuilderDialog(object):
                     layer.removeAllShapes()
                     layer.addShape(shape)
                     layer.advanceWidth = float(advance)
-                    # (measured anew: FontLab kept a redrawn glyph's old box, and Auto Spacing showed the old
-                    # sidebearings as the glyph's: live, 2026-12-24)
-                    try:
-                        layer.update()
-                    except Exception:
-                        pass
                     if d.code is not None and not codes_of.get(target):
                         # (a new glyph, or one of the font with no code point, takes its cell's character, unless
                         # another glyph has it: never two)
@@ -3430,6 +3424,12 @@ class FontBuilderDialog(object):
                     else:
                         restored.append(target)
                     raise
+                # (measured anew: FontLab kept a redrawn glyph's old box, and Auto Spacing showed the old sidebearings
+                # as the glyph's: live, 2026-12-24)
+                try:
+                    layer.update()
+                except Exception:
+                    pass
                 (added if new else rebuilt).append(target)
                 codes_of.setdefault(target, [])
                 written.add(target)

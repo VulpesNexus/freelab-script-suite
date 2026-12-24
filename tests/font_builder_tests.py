@@ -553,6 +553,21 @@ class BuildTests(unittest.TestCase):
         self.assertTrue(any("Stopped by an error" in line for line in self.logged))
         self.assertTrue(any("put back as it was" in line and "glyphname:A" in line for line in self.logged))
 
+    def test_a_glyph_put_back_keeps_the_box_of_its_old_drawing(self):
+        """Its code point refused, once the new drawing was in: the old one is put back, its box never the new one's."""
+        class Refusing(FakeGlyph):
+            unicode = property(lambda self: None, lambda self, code: (_ for _ in ()).throw(RuntimeError("refused")))
+        p = FakePackage()
+        glyph = Refusing("A")
+        p.found["A"] = glyph
+        p.fgPackage.glyphs.append(glyph)
+        layer = glyph.layers["Regular"] = FakeLayer([Ink("the old drawing")])
+        layer.update()
+        old = layer.measured
+        self.failing_dialog(p, [fb.Drawn("A", "A", "sheet", contours=[SQUARE])]).build_glyphs()
+        self.assertEqual([shape.label for shape in layer.shapes], ["the old drawing copy"], self.logged)
+        self.assertIs(layer.measured, old, "not measured over the drawing that was taken out again")
+
     def test_a_new_glyph_whose_write_fails_is_taken_out(self):
         p = FailingPackage(fail="advanceWidth")
         d = self.failing_dialog(p, [fb.Drawn("A", "A", "sheet", contours=[SQUARE])])

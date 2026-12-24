@@ -2051,6 +2051,14 @@ class DialogTests(unittest.TestCase):
         dialog.write()
         self.assertIn("locl", features.texts)
 
+    def test_a_prefix_is_undated_whatever_text_it_is(self):
+        # (Python 2.7: a prefix given as bytes, with a letter outside ASCII, is neither refused nor decoded)
+        for text in (u"# Generated on: 2026-12-24 22:2\n# Font path: C:/\u00e9\n", b"# Generated on: 1\n# \xc3\xa9\n"):
+            if isinstance(text, type("")) or sys.version_info[0] == 2:
+                undated = fc.undated(text)
+                self.assertIs(type(undated), type(text))
+                self.assertEqual(undated, text[text.index(type(text)("\n") if isinstance(text, type("")) else u"\n"):])
+
     def test_a_minute_gone_by_is_no_edit(self):
         """FontLab makes up the prefix of a font with no feature code anew at each read, the minute in its heading: a
         write more than a minute after the features were read was refused (live, 2026-12-24)."""
