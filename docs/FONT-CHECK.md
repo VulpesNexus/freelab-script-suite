@@ -539,6 +539,8 @@ Masters interpolate only where every glyph has the same structure in each. Each 
 - components, by glyph name, and their order;
 - anchors, by name.
 
+A glyph only one master has does not vary, and is compared with nothing: the status line counts those apart. Where the master compared with lacks a glyph, the others are compared with the first that has it, and nothing of it is ticked to fix.
+
 The view has three parts.
 
 - At the top, a chip per kind of problem with the number of glyphs that have it (*Node counts 3*, *Anchors 15*, *No layer 9*), all shown to start: each shows or hides that kind of problem in the list, and a glyph left with no kind shown leaves it. A chip shown is filled in the highlight color, a chip hidden is a gray outline: the chips carry a stylesheet of their own drawn from the palette, as FreeLab's tab bars do, and dark mode leaves them alone (Windows' own style draws a checked chip light whatever the palette, which dark mode garbles).

@@ -728,14 +728,17 @@ OTHER_SPACES = ((0x2007, u"figure"), (0x2009, u"thin"), (0x200A, u"hair"), (0x20
 SPACE_WORDS = {0x00A0: u"no-break", 0x202F: u"narrow no-break"}
 
 
-def masters_status(failing, glyphs, masters, reference, unread=0, b=lambda text: text):
+def masters_status(failing, glyphs, masters, reference, unread=0, b=lambda text: text, single=0):
     """The Masters view's status line: failing glyphs of glyphs that do not interpolate, of masters compared
-    with the reference master; unread: glyph layers that could not be read. Each count bold with its noun
+    with the reference master; unread: glyph layers that could not be read; single: glyphs one master alone
+    has, compared with nothing and not among glyphs (they counted as matching). Each count bold with its noun
     ("**12 of the 2,000 glyphs**", "all **4 masters**": images 297 and 301)."""
     if failing:
         text = u"%s %s interpolate, compared with %s." % (
             b(u"%s of the %s" % (u"{0:,}".format(failing), counted(glyphs, u"glyph"))),
             u"does not" if failing == 1 else u"do not", b(reference))
+    elif single and not glyphs:
+        text = u""
     else:
         text = (u"The %s %s in %s, compared with %s: contours, nodes, start points, directions, components, and "
                 u"anchors." % (b(counted(glyphs, u"glyph")), u"matches" if glyphs == 1 else u"match",
@@ -743,7 +746,9 @@ def masters_status(failing, glyphs, masters, reference, unread=0, b=lambda text:
                                else u"all %s" % b(counted(masters, u"master")), b(reference)))
     if unread:
         text += u" %s could not be read." % b(counted(unread, u"glyph layer"))
-    return text
+    if single:
+        text += u" %s %s in one master only: not compared." % (b(counted(single, u"glyph")), u"is" if single == 1 else u"are")
+    return text.strip()
 
 
 def spaces_path():
@@ -2035,7 +2040,8 @@ def node_kind(kind):
 
 def compare_glyph(name, outlines):
     """[Incompatibility] of one glyph across masters [(master, Outline or None)], each master compared
-    with the first that has the glyph (None: the master lacks it)."""
+    with the first that has the glyph (None: the master lacks it). Where the master compared with (the
+    first given) lacks it, nothing is fixable: Font Check fixes to that master's layer only."""
     found = []
     present = [(master, outline) for master, outline in outlines if outline is not None]
     if len(present) < 2:
@@ -2049,6 +2055,9 @@ def compare_glyph(name, outlines):
                                                                           u"one" % len(present)))
     for master, outline in present[1:]:
         found.extend(compare_outline(name, reference_master, reference, master, outline))
+    if outlines[0][1] is None:
+        for f in found:
+            f.fixable = False
     return found
 
 
@@ -9949,7 +9958,7 @@ class FontCheckDialog(object):
         order = [reference] + [m for m in masters if m != reference]
         self.busy, stopped = True, False
         ak.busy_start(self, u"Comparing the masters")  # (the window's top row: stoppable, image 180)
-        found, unread = [], []
+        found, unread, single = [], [], 0
         try:
             glyphs = self.glyphs()
             for done, (name, _) in enumerate(glyphs):
@@ -9967,6 +9976,8 @@ class FontCheckDialog(object):
                     if layer is not None and outline is None:
                         unread.append(name)
                     outlines.append((master, outline))
+                if sum(1 for _, outline in outlines if outline is not None) == 1 and name not in unread:
+                    single += 1
                 found.extend(compare_glyph(name, outlines))
         except ak.Stopped:
             stopped = True
@@ -9987,7 +9998,8 @@ class FontCheckDialog(object):
         self.problems = tab.findings = found
         self.fill_chips()
         self.fill_glyphs()
-        text = masters_status(len(set(f.glyph for f in found)), len(glyphs), len(masters), reference, len(unread), b)
+        text = masters_status(len(set(f.glyph for f in found)), len(glyphs) - single, len(masters), reference,
+                              len(unread), b, single)
         tab.status.setText(text)
         self.checked_now("masters")
 

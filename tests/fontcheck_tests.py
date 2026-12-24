@@ -2940,6 +2940,23 @@ class DiagramTests(unittest.TestCase):
                          "the deepest first")
 
 
+class LackingMasterTests(unittest.TestCase):
+    def test_a_glyph_the_master_compared_with_lacks_is_not_fixable(self):
+        """It was ticked to fix, and the fix then found no layer to match."""
+        bar = contour([(0, 0), (100, 0), (100, 700), (0, 700)])
+        outlines = [(u"Regular", None), (u"Bold", fc.Outline([bar])), (u"Black", fc.Outline([fc.reversed_contour(bar)]))]
+        found = fc.compare_glyph(u"l", outlines)
+        self.assertEqual([(f.master, f.kind) for f in found], [(u"Regular", "missing"), (u"Black", "direction")])
+        self.assertEqual(fc.fix_state(found), "none")
+        self.assertEqual(fc.fix_state(fc.compare_glyph(u"l", outlines[1:])), "all", "compared with a master that has it")
+
+    def test_glyphs_in_one_master_only_are_not_said_to_match(self):
+        said = fc.masters_status(0, 1999, 2, u"Regular", single=1)
+        self.assertTrue(said.startswith(u"The 1,999 glyphs match in both masters"), said)
+        self.assertTrue(said.endswith(u"anchors. 1 glyph is in one master only: not compared."), said)
+        self.assertEqual(fc.masters_status(0, 0, 2, u"Regular", single=3), u"3 glyphs are in one master only: not compared.")
+
+
 class MasterRowsTests(unittest.TestCase):
     def found(self):
         I = fc.Incompatibility
