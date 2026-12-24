@@ -584,8 +584,8 @@ nothing to compare).<br><br>
 <b>Opened from another script</b> (<i>Glyph Compose</i> after building or moving diacritics, <i>Auto Spacing</i>
 after spacing): the lists hold only the pairs and entries with the glyphs it changed, as the line over
 them says; <i>Show all</i> lists the whole font's.<br><br>
-Each list is checked as its tab is first shown, and again after an undo or an edit in FontLab; the line
-under the font's name says what the list shown holds.
+Each list is checked as its tab is first shown, and again after an undo, an edit in FontLab, or a write
+from another of the lists; the line under the font's name says what the list shown holds.
 Double-click a row's pair (or select it and click <i>Show in Glyph window</i>) to look at it with
 FontLab's own tools. <i>Tick all</i> and <i>Untick all</i> tick or untick a whole list;
 <i>Restore suggestions</i> puts its ticks back as it first came.
@@ -921,7 +921,7 @@ class KerningCheckDialog(object):
             return True
         for tab in (self.collisions, self.cleanup, self.masters):
             tab.tree.clear()
-            tab.findings = []
+            tab.findings, tab.first_checks = [], []
         self.read_font()
         self.update_previews()  # (the lists emptied: no pair left to draw, nor a caption or line over nothing)
         self.update_buttons()
@@ -1171,7 +1171,7 @@ class KerningCheckDialog(object):
         tab = self.collisions
         self.busy = True
         tab.tree.clear()
-        tab.findings = []
+        tab.findings, tab.first_checks = [], []
         self.ak.enable(tab.action, False)
         # Under the window's top-row progress, stoppable (images 176 to 180: every long step there)
         self.ak.busy_start(self, DRAW_STEP)
@@ -1220,6 +1220,7 @@ class KerningCheckDialog(object):
         finally:
             self.ak.busy_end(self)
             self.busy = False
+            self.update_buttons()  # (a check that failed ends here: its emptied list has no ticks to restore)
         if found is self:
             self.stopped(tab)
             return
@@ -1290,6 +1291,8 @@ class KerningCheckDialog(object):
         finally:
             self.ak.busy_end(self)
             self.busy = False
+        if written:
+            self.stale.update(key for key in TABS if key != "collisions")  # (this write changed what they list)
         if asked_to_stop:  # (what was clicked is done now: not checked again under it)
             self.stopped(tab, u"Checking again")
             self.seen_history = self.ak.history_mark(self.package)
@@ -1313,7 +1316,7 @@ class KerningCheckDialog(object):
             return
         tab = self.cleanup
         tab.tree.clear()
-        tab.findings = []
+        tab.findings, tab.first_checks = [], []
         self.ak.enable(tab.action, False)
         self.busy = True
         self.ak.busy_start(self, CLEANUP_STEP)  # (the window's top row, stoppable)
@@ -1379,6 +1382,8 @@ class KerningCheckDialog(object):
         finally:
             self.ak.busy_end(self)
             self.busy = False
+        if removed:
+            self.stale.update(key for key in TABS if key != "cleanup")  # (this write changed what they list)
         if asked_to_stop:  # (what was clicked is done now: not checked again under it)
             self.stopped(tab, u"Checking again")
             self.seen_history = self.ak.history_mark(self.package)

@@ -11224,6 +11224,7 @@ class AutoKerningDialog(object):
                 if old is not None:
                     new.override, new.checked = old.override, old.checked
         self.analysis = result
+        self.pinned = set()  # (a pair gone to is listed whatever the filters until the next analysis: focus_pair)
         self.refresh_kerning()
         self.refilter(inside_run=True)
 
@@ -11834,8 +11835,9 @@ class AutoKerningDialog(object):
         classes = entries = 0
         written, error = [], None
         try:
-            for entry, value, remove, pairs in todo:
-                kerning.write(entry, value, remove)
+            # (the removals last, each judged again: an entry another pair of this write made may set the pair now)
+            for entry, value, remove, pairs in sorted(todo, key=lambda plan: plan[2] and not plan[1]):
+                kerning.write(entry, value, remove and (bool(value) or not kerning.exposes(entry)))
                 entries += 1
                 if kerning.reach(entry) > 1:
                     classes += 1

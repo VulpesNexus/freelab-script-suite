@@ -5785,7 +5785,7 @@ class KerningCheckReviewTests(unittest.TestCase):
     def test_a_write_is_never_stopped_and_always_ends(self):
         calls = self.fake_busy(stop_after=0)
         dialog = kc.KerningCheckDialog.__new__(kc.KerningCheckDialog)
-        dialog.ak, dialog.busy = ak, False
+        dialog.ak, dialog.busy, dialog.stale = ak, False, set()
         dialog.collisions = self.tab()
         dialog.same_font = lambda: True
         chosen = [kc.Collision(u"T", u"o%d" % n, -60, 2, -40, None) for n in range(30)]
@@ -5805,6 +5805,61 @@ class KerningCheckReviewTests(unittest.TestCase):
         self.assertEqual((calls[0][0], calls[-1][0]), ("start", "end"))
         self.assertFalse(any(c[2] for c in calls if c[0] != "end"), "never stoppable")
         self.assertEqual(checks, [False], "checked again once the write is over")
+
+    def test_a_write_from_one_list_has_the_others_checked_again(self):
+        # (only its own was: Masters and Cleanup, shown already, kept what they listed before the write)
+        self.fake_busy()
+        dialog = kc.KerningCheckDialog.__new__(kc.KerningCheckDialog)
+        dialog.ak, dialog.busy, dialog.stale = ak, False, set()
+        dialog.collisions, dialog.cleanup = self.tab(), self.tab()
+        dialog.same_font = dialog.begin_writing = lambda: True
+        now = [-60]
+        kerning = type("Kerning", (), {"current": staticmethod(lambda a, b: now[0]),
+                                       "write": staticmethod(lambda *args: None)})()
+        dialog.kerning = lambda master=None: kerning
+        status = type("Status", (), {"undo": lambda s, text: text, "report": lambda s, log: None})()
+        dialog.after_writing = lambda: status
+        dialog.check_collisions = dialog.check_cleanup = lambda: None
+        dialog.log = type("Log", (), {"add": lambda log, text, kind="info": None})()
+        dialog.checked = lambda tab: [kc.Collision(u"T", u"o", -60, 2, -40, None)]
+        dialog.write_fixes()
+        self.assertEqual(dialog.stale, set(["cleanup", "masters"]))
+        dialog.stale, now[0] = set(), -50
+        dialog.write_fixes()
+        self.assertEqual(dialog.stale, set(), "its pair changed since the check: nothing written, nothing out of date")
+        dialog.tiny, dialog.glyph_exists = type("Box", (), {"value": 5})(), lambda name: True
+        saved = kc.still_removable
+        self.addCleanup(lambda: setattr(kc, "still_removable", saved))
+        kc.still_removable = lambda kerning, chosen, exists, tiny, progress=None: (chosen, 0)
+        dialog.checked = lambda tab: [type("Cleanup", (), {"entry": ((u"T", False), (u"o", False))})()]
+        dialog.remove_entries()
+        self.assertEqual(dialog.stale, set(["collisions", "masters"]))
+
+    def test_an_emptied_list_has_no_ticks_to_restore(self):
+        # (its first ticks were kept: Restore suggestions stayed clickable over no row)
+        self.fake_busy()
+        dialog = kc.KerningCheckDialog.__new__(kc.KerningCheckDialog)
+        dialog.ak, dialog.busy, dialog.only = ak, False, None
+        tabs = dialog.collisions, dialog.cleanup, dialog.masters = [self.tab() for _ in range(3)]
+        dialog.read_font, dialog.update_previews = lambda: True, lambda: None
+        kept = []
+        dialog.update_buttons = lambda: kept.append((dialog.busy, [tab.first_checks for tab in tabs]))
+        dialog.log = type("Log", (), {"add": lambda log, text, kind="info": None})()
+
+        def fill():
+            del kept[:]
+            for tab in tabs:
+                tab.findings, tab.first_checks = [1], [True]
+        fill()
+        dialog.package, dialog.current_font = object(), lambda: None
+        self.assertFalse(dialog.same_font())
+        self.assertEqual([(tab.findings, tab.first_checks) for tab in tabs], [([], [])] * 3)
+        self.assertEqual(kept, [(False, [[], [], []])], "the buttons set after")
+        fill()
+        dialog.kerning = lambda master=None: type("Kerning", (), {"plain": None})()  # (FontLab gave no kerning)
+        dialog.check_collisions()
+        self.assertEqual((dialog.collisions.findings, dialog.collisions.first_checks), ([], []))
+        self.assertEqual(kept, [(False, [[], [True], [True]])], "a check that fails sets the buttons too")
 
 
 class KerningCheckRoundThreeTests(unittest.TestCase):
@@ -6168,6 +6223,56 @@ class AutoKerningListTests(unittest.TestCase):
         d.source = self.Stub(currentIndex=[key for key, _ in ak.SOURCES].index("halfkern"))
         d.update_buttons()
         self.assertTrue(enabled(), "another source: something new to write")
+
+    def test_a_pair_set_to_0_keeps_it_beside_a_class_pair_written_in_the_same_click(self):
+        # (D V's own -30 was removed for its 0 while class O1 with class V2 was written -20 for O V in the same
+        # click: D V then read the class pair's -20, though the log counted it written)
+        dv = self.suggestion(u"D", u"V", u"D", u"V", -30, halfkern=0, contour=0)
+        ov = self.suggestion(u"O", u"V", u"O", u"V", 0, halfkern=-20, contour=-20)
+        dv.checked = True  # (a pair the font kerns is ticked by hand)
+        d = self.window([dv, ov])
+        stored = FakeKerning({"O1": (["O", "D"], "KernLeft"), "V2": (["V"], "KernRight")},
+                             {(("D", False), ("V", False)): -30})
+
+        class Package(object):
+            path, tfn, upm = u"a.vfc", u"A", 1000
+
+            @staticmethod
+            def kerning(master):
+                return stored
+
+        d.package, d.analysis = Package(), ak.Analysis([dv, ov], {}, (None, None))
+        d.after_writing = lambda package: type("Status", (), {"report": lambda status, log: None,
+                                                              "undo": lambda status, text: text})()
+        d.begin_kerning_write = lambda: True
+        d.refresh_kerning()
+        d.fill_table()
+        d.write()
+        after = ak.FontKerning(stored)
+        self.assertEqual((after.current("D", "V"), after.current("O", "V")), (0, -20))
+        self.assertEqual(stored.stored, {(("D", False), ("V", False)): 0, (("O1", True), ("V2", True)): -20})
+
+    def test_a_pair_gone_to_is_listed_whatever_the_filters_until_the_next_analysis(self):
+        # (it stayed so for the life of the window, through every later Analyze)
+        av = self.suggestion(u"A", u"V", u"A", u"V", 0, halfkern=-80, contour=-60)
+        d = self.window([av])
+        d.package = type("Package", (), {"master": u"Regular"})()
+        d.current_font, d.chosen_script = lambda: d.package, lambda: "latin"
+        d.fill_scripts, d.script_keys = lambda package, chosen: "latin", ["latin"]
+        d.status, d.pinned, seen = self.Stub(), set([(u"A", u"V")]), []
+        d.font_line = lambda: u""
+        d.harvest_checks = d.refresh_kerning = lambda: None
+        d.refilter = lambda inside_run=False: seen.append(set(d.pinned))
+        saved = ak.font_key, ak.font_glyphs, ak.analyze
+        self.addCleanup(lambda: [setattr(ak, name, value)
+                                 for name, value in zip(("font_key", "font_glyphs", "analyze"), saved)])
+        ak.font_key, ak.font_glyphs = id, lambda package, characters: []
+        ak.analyze = lambda *args, **options: None
+        d.run_once()
+        self.assertEqual((d.pinned, seen), (set([(u"A", u"V")]), []), "an analysis stopped leaves the list as it was")
+        ak.analyze = lambda *args, **options: ak.Analysis([av], {}, (None, None))
+        d.run_once()
+        self.assertEqual(seen, [set()])
 
     def test_check_new_pairs_and_check_none_say_what_they_did(self):
         av = self.suggestion(u"A", u"V", u"A", u"V", 0, halfkern=-80, contour=-60)
@@ -8036,6 +8141,7 @@ class CancelInEachWindowTests(unittest.TestCase):
 
     def test_kerning_check_has_it_while_it_checks_not_while_it_writes(self):
         dialog = self.check_dialog()
+        dialog.stale = set()
         self.assertFalse(dialog.cancel_button.enabled)
         self.assertEqual(dialog.cancel_button.whats,
                          ak.CANCEL_HELP + u" A check stopped changes nothing in the font: its list is left empty.")
