@@ -87,7 +87,7 @@ On a static instance of *NotoSansJP[wght].ttf* (its two subtables dropped by fon
 
 - *NotoSansJP[wght].ttf* picked: one question; *Open a fixed copy* opened the copy from the temporary folder, chose it as the second font, and compared it (17,936 glyphs), without a crash.
 - Picked again: it was asked about again, and the copy open already chosen. A file whose copy is open is now not asked about; live, *Noto Sans JP is open already: chosen as the second font*, with no question.
-- The installed *NotoSansJP-VF.ttf* (*C:\Windows\Fonts*, the same crasher), chosen by its row in *with*: one question, then its own copy opened and chosen. Its row reads *Noto Sans JP*, as did the row of the installed *NotoSansJP-Regular.otf* above it. Two installed fonts of one full name are now told apart by their files' names, as open fonts are (tested offline; not yet seen live).
+- The installed *NotoSansJP-VF.ttf* (*C:\Windows\Fonts*, the same crasher), chosen by its row in *with*: one question, then its own copy opened and chosen. Its row reads *Noto Sans JP*, as did the row of the installed *NotoSansJP-Regular.otf* above it. Two installed fonts of one full name are now told apart by their files' names, as open fonts are (seen live 2026-12-24).
 
 ## FontLab calls proven live
 
