@@ -553,6 +553,142 @@ class SpacingTests(unittest.TestCase):
         self.assertIsNone(moves["f_e"], "two of its letters changed: left for a look")
         self.assertNotIn("aacute", moves)
 
+    def test_a_mirrored_scaled_or_turned_base(self):
+        composites = {"quoteleft": ("quoteright", [], -1.0), "onesuperior": ("one", [], 0.6),
+                      "schwa_turned": ("e", [], None), "aslant": ("a", ["acute"], 1.0)}
+        moves = sp.composite_moves(composites, {"quoteright": (10, 0), "one": (10, 5), "e": (5, 5), "a": (3, 4)})
+        self.assertEqual(moves["quoteleft"], (0, 10), "its left side is the base's right one")
+        self.assertEqual(moves["onesuperior"], (6.0, 9))
+        self.assertIsNone(moves["schwa_turned"])
+        self.assertEqual(moves["aslant"], (3, 7))
+        self.assertEqual(sp.composites_text(2, 1, turned=1), u"2 glyphs built from components follow the listed glyphs; 1 "
+                         u"built on two of them is left as it is; 1 built on one of them turned is left as it is.")
+        scale = lambda *values: sp.base_scale(Shape(None, transform=Transform(*values)))
+        self.assertEqual((scale(), scale(-1, 0, 0, -1), scale(1, 0, 0.2, 1), scale(0.6, 0, 0, 0.6)), (1, -1, 1, 0.6))
+        self.assertIsNone(scale(0, 1, -1, 0), "turned by 90 degrees")
+
+
+class Transform(object):
+    def __init__(self, m11=1.0, m12=0.0, m21=0.0, m22=1.0, dx=0.0, dy=0.0):
+        self.values = [m11, m12, m21, m22, dx, dy]
+
+    def __getattr__(self, name):
+        try:
+            return lambda: self.values[("m11", "m12", "m21", "m22", "dx", "dy").index(name)]
+        except ValueError:
+            raise AttributeError(name)
+
+    def translate(self, x, y):
+        self.values[4] += x
+        self.values[5] += y
+
+
+class Shape(object):
+    """A drawn shape (its ink: left, right) or a component of a font's glyph, whose box follows its
+    glyph's outline, as in FontLab (docs/SPACING.md)."""
+
+    def __init__(self, font, component=None, ink=None, transform=None):
+        self.font, self.isComponent, self.ink = font, component is not None, ink
+        self.shapeData = type("Data", (), {"componentGlyph": component})()
+        self.transform = transform or Transform()
+
+    def span(self):
+        left, right = self.font[self.shapeData.componentGlyph].span() if self.isComponent else self.ink
+        scale, shift = self.transform.m11(), self.transform.dx()
+        return tuple(sorted((scale * left + shift, scale * right + shift)))
+
+    @property
+    def boundingBox(self):
+        return Box(*self.span())
+
+
+class Box(object):
+    def __init__(self, left, right):
+        self.left, self.right, self.width = lambda: left, lambda: right, lambda: right - left
+        self.top, self.bottom, self.height = lambda: 0.0, lambda: 700.0, lambda: 700.0
+
+
+class Layer(object):
+    def __init__(self, width, *shapes):
+        self.advanceWidth, self.shapes = float(width), list(shapes)
+
+    def span(self):
+        spans = [shape.span() for shape in self.shapes]
+        return min(left for left, _ in spans), max(right for _, right in spans)
+
+    @property
+    def boundingBox(self):
+        return Box(*self.span())
+
+    def applyTransform(self, transform):
+        for shape in self.shapes:
+            if shape.isComponent:
+                shape.transform.translate(transform.dx(), 0)
+            else:
+                shape.ink = tuple(x + transform.dx() for x in shape.ink)
+
+
+class ComponentWriteTests(unittest.TestCase):
+    """The write itself, on fake layers whose components follow their glyphs' outlines."""
+
+    def setUp(self):
+        saved = sp._qt
+        sp._qt = lambda: (None, type("Gui", (), {"QTransform": Transform}))
+        self.addCleanup(lambda: setattr(sp, "_qt", saved))
+
+    def dialog(self, font):
+        dialog = sp.AutoSpacingDialog.__new__(sp.AutoSpacingDialog)
+        glyph = lambda name: type("Glyph", (), {"isNull": False, "getLayerByName": lambda g, master: font[name]})()
+        dialog.package = type("Package", (), {"upm": 1000, "findName": lambda p, name: glyph(name) if name in font else None})()
+        dialog.ak, dialog.master, dialog.write_progress, dialog.touched = ak, "Regular", lambda *a: None, lambda glyph: None
+        dialog.composites, dialog.mixed = {}, {}
+        for name, layer in font.items():
+            parts = [sp.component_glyph(shape) for shape in layer.shapes]
+            if all(parts):
+                dialog.composites[name] = (parts[0], parts[1:], sp.base_scale(layer.shapes[0]))
+            elif any(parts):
+                dialog.mixed[name] = [part for part in parts if part]
+        return dialog
+
+    def row(self, font, name, left, right):
+        s = sp.Spacing(name[0], name, "lower", *sp.ink_sides(font[name]))
+        s.left_change, s.right_change = left, right
+        return s
+
+    def test_a_quoteleft_made_of_a_turned_quoteright(self):
+        font = {}
+        font["quoteright"] = Layer(100, Shape(font, ink=(20, 80)))
+        font["quoteleft"] = Layer(100, Shape(font, "quoteright", transform=Transform(-1, 0, 0, -1, 100, 1300)))
+        dialog, totals = self.dialog(font), {}
+        dialog.write_spacings([self.row(font, "quoteright", 10, 0)], 6, totals)
+        self.assertEqual(dialog.follow_composites(totals), ["quoteleft"])
+        self.assertEqual(sp.ink_sides(font["quoteright"]), (30, 20, 110))
+        self.assertEqual(sp.ink_sides(font["quoteleft"]), (20, 30, 110))
+
+    def test_a_glyph_joining_a_component_with_a_drawn_bar_is_named_not_spaced(self):
+        """Counted as changed since the analysis, or, written first, pulled apart without a word."""
+        for order in (("d", "dcroat"), ("dcroat", "d")):
+            font = {}
+            font["d"] = Layer(560, Shape(font, ink=(40, 500)))
+            font["dcroat"] = Layer(560, Shape(font, "d"), Shape(font, ink=(330, 560)))
+            changes = {"d": (20, 0), "dcroat": (10, 8)}
+            dialog, totals = self.dialog(font), {}
+            written, stale = dialog.write_spacings([self.row(font, name, *changes[name]) for name in order], 6, totals)
+            self.assertEqual(([s.name for s, _, _ in written], stale), (["d"], 0), order)
+            self.assertEqual(font["dcroat"].shapes[1].ink, (330, 560), "its bar where it was drawn")
+            line = dialog.apart_line(totals)
+            self.assertTrue(line.startswith(u"Check <b>1 glyph</b>: it joins a glyph that was spaced with an outline of its own"))
+            self.assertIn(u">dcroat</a>", line)
+        self.assertEqual(dialog.apart_line({"d": (0, 8)}), u"", "its right side alone changed: nothing moved inside")
+
+    def test_a_glyph_joining_a_component_is_spaced_when_its_component_is_not(self):
+        font = {}
+        font["d"] = Layer(560, Shape(font, ink=(40, 500)))
+        font["dcroat"] = Layer(560, Shape(font, "d"), Shape(font, ink=(330, 560)))
+        dialog, totals = self.dialog(font), {}
+        written, stale = dialog.write_spacings([self.row(font, "dcroat", 10, 8)], 6, totals)
+        self.assertEqual((len(written), stale, sp.ink_sides(font["dcroat"])), (1, 0, (50, 8, 578)))
+
 
 class TableTests(unittest.TestCase):
     """The review: "Maybe this table should be aligned in terms of layout with the other ones?" The glyph
@@ -932,7 +1068,8 @@ class WordingTests(unittest.TestCase):
         self.assertIn(u"then click <i>Analyze</i>:", line)
         self.assertIn(u"as 1 open-licensed family spaces theirs.", sp.unspaced_line([u"H"], 1))
         source = self.source()
-        self.assertIn(u"composites_text(following, left_out, self.ak.b)", source, "the note under the font line, bold")
+        self.assertIn(u"composites_text(following, left_out - turned, self.ak.b, turned)", source,
+                      "the note under the font line, bold")
         self.assertIn(u"measured_again if not unread else 0, ak.b)", source, "the log's note, bold")
 
 

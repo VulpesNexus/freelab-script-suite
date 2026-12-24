@@ -410,23 +410,56 @@ def composite_moves(composites, changes):
     (left, right) changes. A composite built on a changed glyph keeps its accents over it (they move
     by the base's left change) and takes the base's width change. One whose other components changed
     too (a ligature of two changed letters) is left out (None): it needs a look. A composite built on
-    a composite that follows (an accent over e circumflex) follows it in turn."""
+    a composite that follows (an accent over e circumflex) follows it in turn. An entry may say how its
+    base is set across (base_scale), 1 where it does not: a mirrored base's right side is the composite's
+    left one, a scaled base's changes are scaled, and a composite on a base turned otherwise is left out."""
     changes = dict(changes)
     moves = {}
     while True:
         added = False
-        for name, (base, others) in sorted(composites.items()):
+        for name, entry in sorted(composites.items()):
+            base, others = entry[0], entry[1]
+            scale = entry[2] if len(entry) > 2 else 1.0
             if name in moves or base not in changes:
                 continue
-            if any(other in changes for other in others):
+            if scale is None or any(other in changes for other in others):
                 moves[name] = None
                 continue
             left, right = changes[base]
-            moves[name] = (left, left + right)
+            if scale < 0:
+                left, right = right, left
+            if abs(scale) != 1.0:
+                left, right = left * abs(scale), right * abs(scale)
+                moves[name] = (left, round_units(left + right))  # (a width stays whole)
+            else:
+                moves[name] = (left, left + right)
             changes[name] = (left, right)  # it moved as its base did: what is built on it follows
             added = True
         if not added:
             return moves
+
+
+def base_scale(shape):
+    """How a composite's base is set across: 1 as drawn, below 0 mirrored or turned over (a quoteleft made
+    of a turned quoteright), 0.6 at that size; None for one turned otherwise, whose sides are not its
+    glyph's. A slant alone changes nothing here."""
+    try:
+        t = shape.transform
+        if abs(t.m12()) > 1e-6 or abs(t.m11()) < 1e-6:
+            return None
+        return float(t.m11())
+    except Exception:
+        return 1.0
+
+
+def pulled_apart(mixed, composites, changes):
+    """The glyphs that join a component with outlines of their own (mixed: {name: its components'
+    glyphs}; a dcroat made of d and a drawn bar) and whose component's outline the changes ({name:
+    (left, right)}) move, directly or as a composite that follows: the component moves inside the glyph
+    and the drawn part stays."""
+    shifted = set(name for name, (left, _) in changes.items() if left)
+    shifted.update(name for name, move in composite_moves(composites, changes).items() if move is not None and move[0])
+    return sorted(name for name, parts in mixed.items() if shifted & set(parts))
 
 
 def unspaced_line(references, families, bold=lambda text: u"%s" % text, italic=lambda text: u"%s" % text):
@@ -441,23 +474,24 @@ def unspaced_line(references, families, bold=lambda text: u"%s" % text, italic=l
                 u"spaces" if families == 1 else u"space", italic(u"Analyze")))
 
 
-def composites_text(following, left_out, bold=lambda text: u"%s" % text):
+def composites_text(following, left_out, bold=lambda text: u"%s" % text, turned=0):
     """The note under the list: how many glyphs built from components follow the listed glyphs, and
-    how many built on two of them are left as they are; empty (the note hidden) when neither: "0 glyphs
-    built from components follow the listed glyphs" said nothing worth a line (image 188).
+    how many built on two of them, or on one of them turned (turned: base_scale), are left as they are;
+    empty (the note hidden) when neither: "0 glyphs built from components follow the listed glyphs" said
+    nothing worth a line (image 188).
     bold: the status line's (ak.b): the count bold with its noun, a number with no noun bold alone
     (round 3's rule: "**3 glyphs** built from components follow ...; **2** built on two of them")."""
-    if not following and not left_out:
+    if not following and not left_out and not turned:
         return u""
     if following:
         text = u"%s built from components %s the listed glyphs" % (
             bold(counted(following, u"glyph")), u"follows" if following == 1 else u"follow")
     else:
         text = u"No glyph built from components follows the listed glyphs"
-    if left_out:
-        text += u"; %s built on two of them %s left as %s" % (bold(u"{:,}".format(left_out)),
-                                                             u"is" if left_out == 1 else u"are",
-                                                             u"it is" if left_out == 1 else u"they are")
+    for count, how in ((left_out, u"built on two of them"), (turned, u"built on one of them turned")):
+        if count:
+            text += u"; %s %s %s left as %s" % (bold(u"{:,}".format(count)), how, u"is" if count == 1 else u"are",
+                                                u"it is" if count == 1 else u"they are")
     return text + u"."
 
 
@@ -892,7 +926,7 @@ class AutoSpacingDialog(object):
             again.top, again.bottom = glyphs.top, glyphs.bottom  # (the same height and baseline as the bands')
             return measuring(again)
 
-        spacings, composites = [], {}
+        spacings, composites, mixed = [], {}, {}
         seen = set()
         for number, (ch, name) in enumerate(found):
             if number % PUMP_EVERY == 0:
@@ -903,8 +937,10 @@ class AutoSpacingDialog(object):
             layer = package.findName(name).getLayerByName(master)
             parts = [component_glyph(shape) for shape in layer.shapes]
             if parts and all(parts):
-                composites[name] = (parts[0], parts[1:])  # built from components: follows them
+                composites[name] = (parts[0], parts[1:], base_scale(layer.shapes[0]))  # built from components: follows them
                 continue
+            if any(parts):
+                mixed[name] = [part for part in parts if part]  # (spaced as drawn, unless its component is: pulled_apart)
             if ch not in wanted_set or (only is not None and name not in only):
                 continue
             left, right, width = ink_sides(layer)
@@ -930,7 +966,10 @@ class AutoSpacingDialog(object):
                 continue
             parts = [component_glyph(shape) for shape in layer.shapes]
             if parts and all(parts):
-                composites[name] = (parts[0], parts[1:])
+                composites[name] = (parts[0], parts[1:], base_scale(layer.shapes[0]))
+            elif any(parts):
+                mixed[name] = [part for part in parts if part]
+        self.mixed = mixed
         return spacings, composites
 
     def kind_of(self, ch):
@@ -1034,7 +1073,9 @@ class AutoSpacingDialog(object):
             moves = composite_moves(self.composites, changes)
             following = sum(1 for move in moves.values() if move is not None)
             left_out = sum(1 for m in moves.values() if m is None)
-            note = composites_text(following, left_out, self.ak.b) if self.listed else u""  # (nothing listed: nothing follows)
+            turned = sum(1 for name, m in moves.items() if m is None and self.composites[name][-1] is None)
+            note = (composites_text(following, left_out - turned, self.ak.b, turned)
+                    if self.listed else u"")  # (nothing listed: nothing follows)
             self.composites_note.setText(note)
             self.composites_note.setVisible(bool(note))
             self.status.setText(head_join(self.ak, self.font_line(), spacing_status(
@@ -1397,6 +1438,9 @@ class AutoSpacingDialog(object):
         overhang = self.overhang_line() if self.follow.checked else u""
         if overhang:
             self.log.add(overhang, "warning")
+        apart = self.apart_line(totals)
+        if apart:
+            self.log.add(apart, "warning")
         if unread:
             self.log.add(u"FontLab did not give the new outlines back at once, so the glyphs could not be measured again "
                          u"before the step ended: the list shows what is left, to space with another click.", "warning")
@@ -1431,13 +1475,23 @@ class AutoSpacingDialog(object):
     def write_spacings(self, rows, tolerance, totals):
         """Each row's changes written (its outline moved by the left change, its width changed by both),
         added up in totals {name: (left, right)}. ([(row, left, right) written], rows edited since they
-        were measured: left as they are)."""
+        were measured: left as they are). A glyph whose component is spaced by the same write is not
+        written, whichever comes first: its component moves inside it (pulled_apart), so neither its sides
+        as measured nor its suggestion hold; the log names it (apart_line)."""
         QtCore, QtGui = _qt()
         package, master = self.package, self.master
         written, stale = [], 0
+        planned = dict(totals)
+        for s in rows:
+            left, right = s.changes(tolerance)
+            before = planned.get(s.name, (0, 0))
+            planned[s.name] = (before[0] + left, before[1] + right)
+        apart = set(pulled_apart(getattr(self, "mixed", {}), getattr(self, "composites", {}), planned))
         for number, s in enumerate(rows):
             if number % PUMP_EVERY == 0:
                 self.write_progress(None, number / float(len(rows)))
+            if s.name in apart:
+                continue
             glyph = package.findName(s.name)
             layer = glyph.getLayerByName(master) if glyph is not None else None
             if layer is None:
@@ -1520,6 +1574,10 @@ class AutoSpacingDialog(object):
             shift, width_change = move
             if mark_overhang(layer, shift, width_change, component_box) > reach:
                 self.overhanging.append(name)  # followed all the same, and named in the log, to check
+            t = layer.shapes[0].transform
+            if t.m11() < 0:  # (a mirrored base: its outline went the other way, by its glyph's left change)
+                layer.shapes[0].transform = QtGui.QTransform(t.m11(), t.m12(), t.m21(), t.m22(),
+                                                             t.dx() + width_change, t.dy())
             for shape in layer.shapes[1:]:  # the accents: kept over the base, whose outline moved
                 t = shape.transform  # moved in the layer's units, whatever the component's scale or mirroring
                 shape.transform = QtGui.QTransform(t.m11(), t.m12(), t.m21(), t.m22(), t.dx() + shift, t.dy())
@@ -1527,6 +1585,15 @@ class AutoSpacingDialog(object):
             self.touched(glyph)
             moved.append(name)
         return moved
+
+    def apart_line(self, totals):
+        """The log's warning naming the glyphs whose component was spaced while their own outlines stayed
+        (pulled_apart), or u""."""
+        names = pulled_apart(getattr(self, "mixed", {}), getattr(self, "composites", {}), totals)
+        if not names:
+            return u""
+        return (u"Check %s: %s joins a glyph that was spaced with an outline of its own, which did not move with it: %s." % (
+            self.ak.b(counted(len(names), u"glyph")), u"it" if len(names) == 1 else u"each", self.ak.glyph_name_links(names)))
 
     def overhang_line(self):
         """The log's warning naming the composites whose marks now stick out further (follow_composites),
