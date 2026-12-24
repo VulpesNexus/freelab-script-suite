@@ -110,6 +110,40 @@ class ArithmeticTests(unittest.TestCase):
         source = io.open(ak.__file__.replace(".pyc", ".py"), encoding="utf-8").read()
         self.assertNotIn("QPalette.PlaceholderText)", source)
 
+    def test_a_profile_folder_outside_ascii(self):
+        """Python 2.7: LOCALAPPDATA came as bytes, and joining it to u"FreeLab" raised for an account named in kanji,
+        and ctypes refused the library's path."""
+        import ctypes
+        import shutil
+        import tempfile
+        built = ak.kern_library_path()
+        folder = os.path.join(ak.path_text(tempfile.mkdtemp(prefix="freelab-kern-profile-")), u"\u8868\u793a \u10d0")
+        os.makedirs(os.path.join(folder, u"FreeLab", u"bin"))
+        held = dict((name, os.environ.get(name)) for name in ("LOCALAPPDATA", "FREELAB_KERN_DLL"))
+        try:
+            os.environ.pop("FREELAB_KERN_DLL", None)  # (it would name the library itself: the copy is the one to load)
+            if sys.version_info[0] == 2:
+                os.environ["LOCALAPPDATA"] = "?"
+                ctypes.windll.kernel32.SetEnvironmentVariableW(u"LOCALAPPDATA", folder)
+            else:
+                os.environ["LOCALAPPDATA"] = folder
+            self.assertEqual(ak.state_dir(), os.path.join(folder, u"FreeLab"))
+            path = ak.cache_path(u"a", u"b")
+            ak.save_cache(path, {u"pairs": {}})
+            self.assertEqual(ak.load_cache(path), {u"pairs": {}})
+            if os.path.isfile(built):
+                shutil.copyfile(built, ak.kern_library_path())
+                core = ak.Core()
+                self.assertEqual(core.lib.freelab_kern_version(), ak.KERN_VERSION)
+                ctypes.WinDLL("kernel32").FreeLibrary(ctypes.c_void_p(core.lib._handle))
+        finally:
+            for name, value in held.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
+            shutil.rmtree(os.path.dirname(folder), ignore_errors=True)
+
     def test_the_cache_is_named_by_a_hash_and_survives_a_round_trip(self):
         import shutil
         import tempfile
@@ -7009,8 +7043,8 @@ class ReviewOfNov19Tests(unittest.TestCase):
             def __eq__(self, other):
                 return isinstance(other, Color) and other.value == self.value
 
-            def __ne__(self, other):
-                return not self == other
+            def __ne__(self, other):  # (as PythonQt's: identity, whatever the colors)
+                return self is not other
 
         class Palette(object):
             Active, Inactive, Disabled, Base, Window = "active", "inactive", "disabled", "base", "window"

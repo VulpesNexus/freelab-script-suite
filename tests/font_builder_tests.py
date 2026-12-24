@@ -974,7 +974,7 @@ class SheetFileTests(unittest.TestCase):
         gui = Box(QFileDialog=Box(getOpenFileNames=lambda *args: picked), QTreeWidgetItem=lambda texts: texts)
         fb._qt = lambda: (None, gui)
         d = fb.FontBuilderDialog.__new__(fb.FontBuilderDialog)
-        d.settings, d.files, d.dialog, d.ak = {}, [], None, None
+        d.settings, d.files, d.dialog, d.ak = {}, [], None, Box(home_folder=lambda: "")
         d.sheet_list = Box(addTopLevelItem=rows.append)
         d.update_buttons = lambda: None
         d.add_sheets()

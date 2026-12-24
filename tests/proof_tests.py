@@ -1021,6 +1021,13 @@ class Bag(object):
         self.__dict__.update(kw)
 
 
+class DocumentsFolderTests(unittest.TestCase):
+    def test_the_profile_folder_is_asked_of_the_shared_module(self):
+        """Without Qt's answer: expanduser(u"~") raised under Python 2.7 for an account named in kanji."""
+        ak = type("Ak", (), {"home_folder": staticmethod(lambda: u"C:\\\u8868\u793a")})
+        self.assertEqual(fp.documents_folder(None, ak), os.path.join(u"C:\\\u8868\u793a", u"Documents"))
+
+
 class SaveReplaceTests(unittest.TestCase):
     """Windows' own "Confirm Save As" box is light in dark mode (report, 2026-11-24): Save PDF... asks the
     save dialog not to confirm, and asks in FreeLab's own box (which follows dark mode) before a PDF takes the
@@ -1670,6 +1677,12 @@ class SummaryTests(unittest.TestCase):
                      u"Greek, within reach (1)", u"Far (3 auxiliary missing)", fp.INFERRED_KEY):
             self.assertIn(text, texts)
         self.assertNotIn(u"Greek, covered (0)", texts, "no heading over nothing")
+        many = fp.CoverageSummary([fp.ScriptSummary(u"Latin", u"x", entries(u"Lang", 1200), entries(u"Near", 1100))], [], 0)
+        self.assertIn(u"1,200 languages covered and 1,100 within reach", many.sentence())
+        proof = self.page_of(fp.Summary(u"Test Sans", coverage=many, languages="reach"))
+        texts = [item.text for page in proof.pages for item in page.items if item.kind == "text"]
+        self.assertIn(u"Latin, covered (1,200)", texts, "thousands set apart")
+        self.assertIn(u"Latin, within reach (1,100)", texts)
         texts = summary_texts(self.page_of(fp.Summary(u"Test Sans", coverage=coverage, languages="covered")))
         self.assertNotIn(fp.INFERRED_KEY, texts, "no key without a language it marks")
         self.assertNotIn(u"Latin, within reach (1)", texts)

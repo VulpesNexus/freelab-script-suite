@@ -234,10 +234,35 @@ def replace_file(source, target):
         raise OSError("could not replace %s" % target)
 
 
+def environ_text(name):
+    """An environment variable as text. Python 2.7 reads os.environ through the ANSI code page, which turns what it
+    cannot spell into question marks; the wide API does not."""
+    if sys.version_info[0] == 2 and os.name == "nt" and os.environ.get(name):
+        try:
+            import ctypes
+            get = ctypes.WinDLL("kernel32").GetEnvironmentVariableW
+            get.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32]
+            get.restype = ctypes.c_uint32
+            wide = u"%s" % name
+            size = get(wide, None, 0)
+            if size:
+                held = ctypes.create_unicode_buffer(size)
+                if get(wide, held, size):
+                    return held.value
+        except Exception:
+            pass
+    return path_text(os.environ.get(name))
+
+
+def path_text(path):
+    """A path as text (Python 2.7 gives some as bytes in the ANSI code page)."""
+    if isinstance(path, bytes):
+        return path.decode(sys.getfilesystemencoding() or "mbcs", "replace")
+    return path
+
+
 def startup_path():
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    if isinstance(base, bytes):
-        base = base.decode(sys.getfilesystemencoding() or "mbcs")
+    base = environ_text("LOCALAPPDATA") or path_text(os.path.expanduser("~"))
     return os.path.join(base, u"FontLab", u"FontLab 7", u"startupScript.py")
 
 

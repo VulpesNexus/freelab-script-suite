@@ -49,6 +49,24 @@ class SetupTests(unittest.TestCase):
             return answer
         return fs.main(self.said.append, ask, self.startup, self.folder)
 
+    def test_the_startup_script_of_a_profile_the_code_page_cannot_spell(self):
+        """Python 2.7: LOCALAPPDATA came with question marks, a folder that does not exist, and Set Up refused."""
+        folder = u"C:\\\u8868\u793a \u10d0"
+        held = os.environ.get("LOCALAPPDATA")
+        try:
+            if sys.version_info[0] == 2:
+                import ctypes
+                os.environ["LOCALAPPDATA"] = "?"
+                ctypes.windll.kernel32.SetEnvironmentVariableW(u"LOCALAPPDATA", folder)
+            else:
+                os.environ["LOCALAPPDATA"] = folder
+            self.assertEqual(fs.startup_path(), os.path.join(folder, u"FontLab", u"FontLab 7", u"startupScript.py"))
+        finally:
+            if held is None:
+                del os.environ["LOCALAPPDATA"]
+            else:
+                os.environ["LOCALAPPDATA"] = held
+
     def test_the_block_is_the_installers_to_the_letter(self):
         """One block, whoever writes it: a later install by tools/install-fontlab.ps1 finds it up to date."""
         installer = os.path.join(ROOT, "tools", "install-fontlab.ps1")

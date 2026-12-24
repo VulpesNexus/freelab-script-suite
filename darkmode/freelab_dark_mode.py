@@ -617,9 +617,53 @@ _COLOR_RE = re.compile(
 # Settings
 # ---------------------------------------------------------------------------
 
+def environ_text(name):
+    """An environment variable as text. Python 2.7 reads os.environ through the ANSI code page, which turns what it
+    cannot spell into question marks; the wide API does not."""
+    if sys.version_info[0] == 2 and os.name == "nt" and os.environ.get(name):
+        try:
+            import ctypes
+            get = ctypes.WinDLL("kernel32").GetEnvironmentVariableW
+            get.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32]
+            get.restype = ctypes.c_uint32
+            wide = u"%s" % name
+            size = get(wide, None, 0)
+            if size:
+                held = ctypes.create_unicode_buffer(size)
+                if get(wide, held, size):
+                    return held.value
+        except Exception:
+            pass
+    return path_text(os.environ.get(name))
+
+
+def path_text(path):
+    """A path as text (Python 2.7 gives some as bytes in the ANSI code page)."""
+    if isinstance(path, bytes):
+        return path.decode(sys.getfilesystemencoding() or "mbcs", "replace")
+    return path
+
+
+def load_library(path, kind=None):
+    """A DLL loaded from any path: ctypes in Python 2.7 refuses a unicode path outside ASCII."""
+    import ctypes
+    kind = kind or ctypes.CDLL
+    if sys.version_info[0] == 2 and os.name == "nt" and isinstance(path, type(u"")):
+        try:
+            path.encode("ascii")
+        except UnicodeError:
+            load = ctypes.WinDLL("kernel32", use_last_error=True).LoadLibraryW
+            load.argtypes, load.restype = [ctypes.c_wchar_p], ctypes.c_void_p
+            handle = load(path)
+            if not handle:
+                raise ctypes.WinError(ctypes.get_last_error())
+            return kind("freelab", handle=handle)
+    return kind(path)
+
+
 def state_dir():
     override = os.environ.get("FREELAB_STATE_DIR")
-    return override or os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "FreeLab")
+    return override or os.path.join(environ_text("LOCALAPPDATA") or path_text(os.path.expanduser("~")), "FreeLab")
 
 
 def settings_path():
@@ -1103,7 +1147,7 @@ def _native():
         if os.path.isfile(path):
             try:
                 import ctypes
-                lib = ctypes.CDLL(path)
+                lib = load_library(path)
                 if lib.freelab_pixels_version() == NATIVE_VERSION:
                     mapper = lib.freelab_map_lightness
                     mapper.argtypes = [ctypes.c_void_p, ctypes.c_int64, ctypes.c_int64, ctypes.c_double, ctypes.c_double,
@@ -4476,18 +4520,17 @@ def _in_fontlab_view(widget):
 # FontLab's cursors are left as FontLab has them, its black arrow and tools with their white glow, whatever the
 # canvas. Dark mode once made copies of all of them for the dark canvas (the glow made a shadow, the arrow turned white
 # with black edges), which looked inverted and bad (the review of 2026-11-26: "they should probably be safeguarded to
-# never be altered"); only the three of CURSOR_TREATMENTS are replaced, at the canvas' cursor change
+# never be altered"); only the two of CURSOR_TREATMENTS are replaced, at the canvas' cursor change
 # (CURSOR_CHANGE_EVENT), and FontLab's own comes back as dark mode switches off.
 CURSOR_CHANGE_EVENT = 183  # QEvent::CursorChange
 BITMAP_CURSOR = 24  # Qt::BitmapCursor: a cursor made of a picture
 
 
-# Three exceptions, on request (2026-11-26): the Contour and Eraser tools' cursors carry a wide white
-# glow that reads as a jarring light halo on the dark canvas, and the TrueType Hinting tool's white outline is rough.
-# Each is known by its pixels (the hash of FontLab's own picture, 0xAARRGGBB, row by row), so no other cursor is ever
-# touched: "shadow" takes the light glow out and gives the shape a soft standard drop shadow; "invert" turns the
-# Eraser's thin cross white, the glow out (its black cross and a shadow nearly vanished on the dark canvas); "rim"
-# softens the outline's staircase.
+# Two exceptions, on request (2026-11-26 and 27): the Contour tool's cursor carries a wide white glow that reads as
+# a jarring light halo on the dark canvas, and the TrueType Hinting tool's white outline is rough. Each is known by
+# its pixels (the hash of FontLab's own picture, 0xAARRGGBB, row by row), so no other cursor is ever touched:
+# "shadow" takes the light glow out and gives the shape a soft standard drop shadow; "arrow" puts the system's
+# arrow in its place.
 CURSOR_TREATMENTS = {
     "b06ff714172f45d24fc438352410e791": "shadow",  # Contour (32 px)
     # TrueType Hinting (32 px): a drawing of the arrow, which the Element tool shows as the system's own; alike in light
@@ -6157,7 +6200,7 @@ def _hooks():
     if not os.path.isfile(path):
         raise RuntimeError("the native engine's library is missing: %s (tools/install-fontlab.ps1 builds it)" % path)
     import ctypes
-    lib = ctypes.PyDLL(path)  # keeps the interpreter lock: the wrappers never call back into Python
+    lib = load_library(path, ctypes.PyDLL)  # keeps the interpreter lock: the wrappers never call back into Python
     if lib.freelab_hooks_version() != HOOKS_VERSION * 1000 + NATIVE_VERSION:
         raise RuntimeError("the native engine's library is another version")
     problem = native_build_problem(_qt_runtime_version(), ctypes.sizeof(ctypes.c_void_p))

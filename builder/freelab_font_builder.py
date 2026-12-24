@@ -2861,7 +2861,7 @@ class FontBuilderDialog(object):
     def save_template(self):
         QtCore, QtGui = _qt()
         sheets = self.sheets()
-        folder = self.settings.get("folder") or os.path.expanduser("~")
+        folder = self.settings.get("folder") or self.ak.home_folder()
         base = (sheets[0].family or "template").replace(" ", "-")
         # (SVG first, the name ending in it: the dialog's type is SVG unless another is picked, image 374;
         # the dialog asked not to confirm replacing a file, which ask_replace asks in a box that follows dark mode)
@@ -3113,7 +3113,7 @@ class FontBuilderDialog(object):
 
     def add_sheets(self):
         QtCore, QtGui = _qt()
-        folder = self.settings.get("read_folder") or self.settings.get("folder") or os.path.expanduser("~")
+        folder = self.settings.get("read_folder") or self.settings.get("folder") or self.ak.home_folder()
         chosen = QtGui.QFileDialog.getOpenFileNames(self.dialog, "Add sheets drawn", folder,
                                                     "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp *.psd *.svg)")
         paths = picked_paths(chosen)

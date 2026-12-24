@@ -509,7 +509,7 @@ class ShadeAndPickerTests(DarkModeCase):
         calls = []
         canvas.setCursor = lambda cursor: calls.append(cursor)
         self.assertFalse(dm._fix_cursor(canvas))
-        self.assertEqual(calls, [], "no bitmap cursor of the three: FontLab's cursor as it is")
+        self.assertEqual(calls, [], "no bitmap cursor of the two: FontLab's cursor as it is")
         white_glow, black, clear = 0x60ffffff, 0xff000000, 0x00000000
         # a 3 by 3 black shape in a glow, on 7 by 7
         pixels = [clear] * 49
@@ -3864,7 +3864,38 @@ class MoveGuardTests(unittest.TestCase):
         self.assertEqual(seen, ["bar", "frame"])
 
 
-class ReviewTests(DarkModeCase):
+class ProfilePathTests(unittest.TestCase):
+    def test_a_profile_folder_outside_ascii(self):
+        """Python 2.7: with LOCALAPPDATA as bytes, a stylesheet image's path raised (its icon stayed light), and
+        ctypes refused a library's unicode path."""
+        import ctypes
+        folder = os.path.join(dm.path_text(tempfile.mkdtemp(prefix="freelab-dark-profile-")), u"\u8868\u793a \u10d0")
+        os.makedirs(folder)
+        held = dict((name, os.environ.get(name)) for name in ("LOCALAPPDATA", "FREELAB_STATE_DIR"))
+        try:
+            os.environ.pop("FREELAB_STATE_DIR", None)
+            if sys.version_info[0] == 2:
+                os.environ["LOCALAPPDATA"] = "?"
+                ctypes.windll.kernel32.SetEnvironmentVariableW(u"LOCALAPPDATA", folder)
+            else:
+                os.environ["LOCALAPPDATA"] = folder
+            self.assertEqual(os.path.join(dm.state_dir(), u"arrow.png"), os.path.join(folder, u"FreeLab", u"arrow.png"))
+            library = os.path.join(folder, u"library.dll")
+            shutil.copyfile(os.path.join(os.environ["SystemRoot"], "System32", "version.dll"), library)
+            for kind in (ctypes.CDLL, ctypes.PyDLL):
+                loaded = dm.load_library(library, kind)
+                self.assertIsInstance(loaded, kind)
+                ctypes.WinDLL("kernel32").FreeLibrary(ctypes.c_void_p(loaded._handle))
+        finally:
+            for name, value in held.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
+            shutil.rmtree(os.path.dirname(folder), ignore_errors=True)
+
+
+class NovemberReviewTests(DarkModeCase):
     """The dark mode reviews of 2026-11-27 (rounds 1 and 2): what they found, checked on the fakes."""
 
     def test_a_timers_slot_is_held_beside_the_timer(self):

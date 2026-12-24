@@ -3,8 +3,9 @@
 """FreeLab auto kerning, from FontLab's Scripts menu.
 
 Suggests kerning for the pairs of the current font's current master, one script at a time (Latin,
-Cyrillic, Greek, kana as palt sets them, Armenian, Georgian, Devanagari), by two methods and FontLab's own, shows them beside the
-kerning the font has and how far they agree, and writes only the pairs you approve.
+Cyrillic, Greek, kana as palt sets them, Armenian, Georgian, Devanagari, Hebrew, Thaana), by three
+methods and FontLab's own, shows them beside the kerning the font has and how far they agree, and
+writes only the pairs you approve.
 
 - halfkern's method (https://github.com/behdad/halfkern, Copyright 2022 Google LLC, Apache License
   2.0): every glyph gets an envelope, a halo around its ink; a pair moves until the overlap of the
@@ -12,10 +13,13 @@ kerning the font has and how far they agree, and writes only the pairs you appro
 - Contour distance, after Matthew Skala's description of Tsukurimashou's kerning (freetype-devel,
   June 2012): the average inverse cube of the distances between the two glyphs' facing contours,
   their angles limited, held within a band taken from the same pairs.
+- FreeLab's own learned method (learned_model.json, trained by kerning/train/train.py), in the scripts
+  it was trained on.
 - FontLab's own autokern (flPackage.autoKern), asked for the listed pairs only.
 
-Both methods are measured by FreeLab's native core (kerning/native/freelab_kern.c). The font's
-existing kerning acts as a model: each method's tightenings and loosenings are scaled to match it.
+The first two methods are measured, and the third's features read, by FreeLab's native core
+(kerning/native/freelab_kern.c). The font's existing kerning acts as a model: each method's
+tightenings and loosenings are scaled to match it.
 
 Valid Python 2.7 (FontLab 7) and Python 3. The core below needs no Qt and no FontLab.
 """
@@ -318,8 +322,57 @@ def path_signature(path, advance):
     return digest.hexdigest()[:16]
 
 
+def environ_text(name):
+    """An environment variable as text. Python 2.7 reads os.environ through the ANSI code page, which turns what it
+    cannot spell into question marks; the wide API does not."""
+    if sys.version_info[0] == 2 and os.name == "nt" and os.environ.get(name):
+        try:
+            import ctypes
+            get = ctypes.WinDLL("kernel32").GetEnvironmentVariableW
+            get.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32]
+            get.restype = ctypes.c_uint32
+            wide = u"%s" % name
+            size = get(wide, None, 0)
+            if size:
+                held = ctypes.create_unicode_buffer(size)
+                if get(wide, held, size):
+                    return held.value
+        except Exception:
+            pass
+    return path_text(os.environ.get(name))
+
+
+def path_text(path):
+    """A path as text (Python 2.7 gives some as bytes in the ANSI code page)."""
+    if isinstance(path, bytes):
+        return path.decode(sys.getfilesystemencoding() or "mbcs", "replace")
+    return path
+
+
+def load_library(path, kind=None):
+    """A DLL loaded from any path: ctypes in Python 2.7 refuses a unicode path outside ASCII."""
+    import ctypes
+    kind = kind or ctypes.CDLL
+    if sys.version_info[0] == 2 and os.name == "nt" and isinstance(path, type(u"")):
+        try:
+            path.encode("ascii")
+        except UnicodeError:
+            load = ctypes.WinDLL("kernel32", use_last_error=True).LoadLibraryW
+            load.argtypes, load.restype = [ctypes.c_wchar_p], ctypes.c_void_p
+            handle = load(path)
+            if not handle:
+                raise ctypes.WinError(ctypes.get_last_error())
+            return kind("freelab", handle=handle)
+    return kind(path)
+
+
+def home_folder():
+    """The profile folder, as text."""
+    return environ_text("USERPROFILE") or path_text(os.path.expanduser("~"))
+
+
 def state_dir():
-    base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser(u"~"), u".local", u"state")
+    base = environ_text("LOCALAPPDATA") or os.path.join(home_folder(), u".local", u"state")
     return os.path.join(base, u"FreeLab")
 
 
@@ -334,7 +387,7 @@ def built_or_beside(built, name, here=None):
     else the built path again (where the messages say to look). Never raises."""
     try:
         if not os.path.isfile(built):
-            here = here or os.path.dirname(os.path.abspath(globals().get("__file__") or "."))
+            here = path_text(here or os.path.dirname(os.path.abspath(globals().get("__file__") or ".")))
             beside = os.path.join(here, u"bin", name)
             if os.path.isfile(beside):
                 return beside
@@ -352,7 +405,7 @@ class Core(object):
         path = path or kern_library_path()
         if not os.path.isfile(path):
             raise RuntimeError("the auto kerning library is missing: %s (tools/install-fontlab.ps1 builds it)" % path)
-        lib = ctypes.CDLL(path)
+        lib = load_library(path)
         if lib.freelab_kern_version() != KERN_VERSION:
             raise RuntimeError("the auto kerning library is another version")
         p, i, d = ctypes.c_void_p, ctypes.c_int, ctypes.c_double
@@ -4518,7 +4571,7 @@ def _take_out_subtables(data, lookup_at, indexes):
 def safe_copies_folder():
     """Where the fixed copies go: FreeLab's folder in the system's temporary folder."""
     import tempfile
-    return os.path.join(tempfile.gettempdir(), "FreeLab", "safe-copies")
+    return os.path.join(path_text(tempfile.gettempdir()), u"FreeLab", u"safe-copies")
 
 
 def safe_copy_path(path, scan, folder):
@@ -7728,7 +7781,8 @@ def light_fields(dialog):
                             field.setProperty(LIGHT_FIELD_PROP, False)
                         continue  # (never set here: dark mode's own)
                     palette = _property(field, "palette")
-                    if any(palette.color(group, QtGui.QPalette.Base) != color for group, color in bases):
+                    # (not ... ==, never !=: PythonQt wraps no operator!=, so != between Qt values is always true)
+                    if any(not palette.color(group, QtGui.QPalette.Base) == color for group, color in bases):
                         fresh = QtGui.QPalette()  # (nothing of the field's palette of before kept)
                         for group, color in bases:
                             fresh.setColor(group, QtGui.QPalette.Base, color)

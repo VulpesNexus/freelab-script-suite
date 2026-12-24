@@ -1550,8 +1550,8 @@ class CoverageSummary(object):
         """The counts in one sentence, in their numbers."""
         if not self.scripts:
             return u"The font has none of the scripts whose languages Font Check checks."
-        return u"%s covered and %d within reach, of the languages of %s the font has." % (
-            counted(self.covered(), u"language"), self.reach(), counted(len(self.scripts), u"script"))
+        return u"%s covered and %s within reach, of the languages of %s the font has." % (
+            counted(self.covered(), u"language"), grouped(self.reach()), counted(len(self.scripts), u"script"))
 
     def notes(self):
         """The small print, a paragraph each: how the languages are counted, how many rest on a counted
@@ -1946,9 +1946,10 @@ def summary_languages(layout, coverage, mode):
     lists = []
     for script in coverage.scripts:
         if script.covered:
-            lists.append((u"%s, covered (%d)" % (script.script, len(script.covered)), language_names(script.covered)))
+            lists.append((u"%s, covered (%s)" % (script.script, grouped(len(script.covered))),
+                          language_names(script.covered)))
         if mode == "reach" and script.reach:
-            lists.append((u"%s, within reach (%d)" % (script.script, len(script.reach)),
+            lists.append((u"%s, within reach (%s)" % (script.script, grouped(len(script.reach))),
                           language_names(script.reach)))
     marked = set(mark_word(mark) for script in coverage.scripts
                  for _, mark, _ in script.covered + (script.reach if mode == "reach" else []) if mark)
@@ -2814,14 +2815,14 @@ def glyph_codes(fg):
     return codes
 
 
-def documents_folder(QtCore):
+def documents_folder(QtCore, ak):
     try:
         found = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.DocumentsLocation)
         if found:
             return u"%s" % found
     except Exception:
         pass
-    return os.path.join(os.path.expanduser(u"~"), u"Documents")
+    return os.path.join(ak.home_folder(), u"Documents")
 
 
 HELP = u"""<b>FreeLab Proof</b><br>
@@ -3993,7 +3994,7 @@ class ProofDialog(object):
             self.rebuild()
             if self.proof is None:
                 return
-        folder = SAVE_FOLDER[0] if SAVE_FOLDER else documents_folder(QtCore)
+        folder = SAVE_FOLDER[0] if SAVE_FOLDER else documents_folder(QtCore, self.ak)
         date = time.strftime("%Y-%m-%d")
         master = self.master if len(self.proof.masters) == 1 else u""
         suggested = os.path.join(folder, pdf_name(self.package.tfn, master, date))
