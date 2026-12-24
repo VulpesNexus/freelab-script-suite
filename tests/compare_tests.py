@@ -975,6 +975,26 @@ class DialogTests(unittest.TestCase):
         self.assertEqual(dialog.choice_b.currentIndex, 1)
         self.assertTrue(dialog.compare_button.enabled)
 
+    def test_kerning_and_features_not_read_are_not_said_to_be_alike(self):
+        dialog = self.dialog([first_font(), second_font()])
+        real = dialog.kerning_of, dialog.features_of
+
+        def refuse(*args):
+            raise RuntimeError("unreadable")
+        dialog.kerning_of = dialog.features_of = refuse
+        said, titles = {}, {}
+        dialog.kern_status.setText = lambda text: said.update(kerning=text)
+        dialog.feature_status.setText = lambda text: said.update(features=text)
+        dialog.tabs.setTabText = lambda index, text: titles.update({index: text})
+        dialog.choice_b.pick(1)
+        self.assertEqual(said, {"kerning": u"The kerning could not be read: see the log.",
+                                "features": u"The features could not be read: see the log."})
+        self.assertEqual((titles[1], titles[2]), (u"Kerning", u"Features"), "not (alike)")
+        dialog.kerning_of, dialog.features_of = real
+        dialog.compare()
+        self.assertNotIn(u"could not be read", said["kerning"] + said["features"])
+        self.assertTrue(titles[1].startswith(u"Kerning ("), titles[1])
+
     def test_a_glyph_not_read_is_named_as_a_link_to_it(self):
         # (the request of 2026-11-24: a glyph's name in a log line in italics, a link that opens it)
         dialog = self.dialog([first_font(), second_font()])

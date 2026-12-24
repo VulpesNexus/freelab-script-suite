@@ -2724,7 +2724,9 @@ class CompareDialog(object):
             self.set_busy(False)
         self.update_buttons()
 
-    STATE_NAMES = ("sides", "masters_mode", "results", "kern_rows", "feature_rows", "rename", "package", "seen_history")
+    kern_failed = features_failed = False  # whether the last comparison could not read them (their lists are then empty)
+    STATE_NAMES = ("sides", "masters_mode", "results", "kern_rows", "feature_rows", "rename", "package", "seen_history",
+                   "kern_failed", "features_failed")
 
     def compared_state(self):
         """What a comparison changes before it lists anything (put_back_state)."""
@@ -2805,6 +2807,7 @@ class CompareDialog(object):
             unread = []
 
         self.progress(KERNING_STEP)
+        self.kern_failed = self.features_failed = False
         try:
             kern_a = self.kerning_of(first)
             self.progress(KERNING_STEP, 0.4)
@@ -2814,7 +2817,7 @@ class CompareDialog(object):
             known_b = set(rename.get(name, name) for name, _ in glyphs_b)
             self.kern_rows = kerning_diff(kern_a, kern_b, threshold, rename, known_a, known_b)
         except Exception as exc:
-            self.kern_rows = []
+            self.kern_rows, self.kern_failed = [], True
             unread.append(u"kerning (%s)" % ak.html(exc))
         self.progress(FEATURES_STEP)
         if same:
@@ -2823,7 +2826,7 @@ class CompareDialog(object):
             try:
                 self.feature_rows = feature_diff(self.features_of(package_a), self.features_of(package_b))
             except Exception as exc:
-                self.feature_rows = []
+                self.feature_rows, self.features_failed = [], True
                 unread.append(u"features (%s)" % ak.html(exc))
         for what in unread:
             self.log.add(u"Could not read the %s." % what, "warning")
@@ -2944,8 +2947,10 @@ class CompareDialog(object):
         tab_texts = (tab_text(u"Glyphs"), tab_text(u"Kerning"), tab_text(u"Features"))
         if self.sides is not None:  # (counts in parentheses, as every header's: image 235)
             tab_texts = (tab_text(u"Glyphs", len(self.results)),
-                         tab_text(u"Kerning", sum(1 for d in self.kern_rows if d.kind != "absent")),
-                         tab_text(u"Features", sum(1 for f in self.feature_rows if f.kind != "same")))
+                         tab_text(u"Kerning", None if self.kern_failed else
+                                  sum(1 for d in self.kern_rows if d.kind != "absent")),
+                         tab_text(u"Features", None if self.features_failed else
+                                  sum(1 for f in self.feature_rows if f.kind != "same")))
         for index, text in enumerate(tab_texts):
             try:
                 self.tabs.setTabText(index, text)
@@ -3149,7 +3154,8 @@ class CompareDialog(object):
             self.ak.quiet_list(tree, False)
             self.filling = False
         counts_ = kern_counts(self.kern_rows)
-        self.kern_status.setText(kerning_line(counts_, labels, len(rows) if len(rows) < len(found) else None))
+        self.kern_status.setText(u"The kerning could not be read: see the log." if self.kern_failed else
+                                 kerning_line(counts_, labels, len(rows) if len(rows) < len(found) else None))
         self.select_first(tree, self.draw_pair)
 
     def selected_pair(self):
@@ -3224,7 +3230,8 @@ class CompareDialog(object):
             self.fit_columns(tree, (COLUMN_MAX,))
         finally:
             self.filling = False
-        self.feature_status.setText(features_line(self.feature_rows, labels, self.masters_mode))
+        self.feature_status.setText(u"The features could not be read: see the log." if self.features_failed else
+                                    features_line(self.feature_rows, labels, self.masters_mode))
         self.select_first(tree, self.feature_selected)
 
     def feature_selected(self):

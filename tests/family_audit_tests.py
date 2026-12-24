@@ -340,6 +340,22 @@ A_V = ((u"A", False), (u"V", False))
 T_O = ((u"T", False), (u"o_lc", True))
 
 
+class UnreadTests(unittest.TestCase):
+    def test_kerning_and_features_read_in_one_source_only_are_not_said_to_be_alike(self):
+        regular = source(u"Regular", {}, {}, kerning=kerning({}, {A_V: -50}), features=[(u"liga", u"sub f i by fi;")])
+        bold = source(u"Bold", {}, {})
+        audit = fa.Audit([regular, bold], regular.key)
+        self.assertEqual((audit.counts()["kerning"], audit.counts()["features"]), (None, None))
+        self.assertEqual(fa.kerning_line(audit.kerning, [regular, bold]),
+                         u"The kerning was not compared: it could be read in fewer than two sources. The kerning of "
+                         u"<b>Bold</b> could not be read.")
+        self.assertEqual(fa.features_line(audit.features, [regular, bold]),
+                         u"The features were not compared: they could be read in fewer than two sources.")
+        black = source(u"Black", {}, {}, kerning=kerning({}, {A_V: -50}))
+        self.assertTrue(fa.kerning_line([], [regular, bold, black]).startswith(u"The <b>2 sources</b> kern the same"),
+                        "of three, the two read")
+
+
 class KerningTests(unittest.TestCase):
     def test_classes_entries_and_signs(self):
         regular = source(u"Regular", {}, kerning=kerning({u"o_lc": ("KernRight", [u"o", u"oacute"])},

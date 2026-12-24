@@ -869,9 +869,11 @@ def kerning_line(findings, sources):
         return u""
     unread = [s for s in sources if s.kerning is None]
     tail = u" The kerning of %s could not be read." % listed([bold(s.label) for s in unread]) if unread else u""
+    if not findings and len(sources) - len(unread) < 2:
+        return u"The kerning was not compared: it could be read in fewer than two sources.%s" % tail
     if not findings:
         return u"The %s kern the same entries, with the same signs, and their classes hold the same glyphs.%s" % (
-            bold(counted(len(sources), u"source")), tail)
+            bold(counted(len(sources) - len(unread), u"source")), tail)
     counts = {}
     for f in findings:
         counts[f.kind] = counts.get(f.kind, 0) + 1
@@ -944,6 +946,8 @@ FEATURE_GROUPS = (("missing", u"Missing from some sources"), ("differs", u"Code 
 def features_line(findings, sources):
     if findings is None:
         return u""
+    if sources and sum(1 for s in sources if s.features is not None) < 2:
+        return u"The features were not compared: they could be read in fewer than two sources."
     if not findings:
         return u"The sources have no feature code." if sources else u""
     missing = sum(1 for f in findings if f.kind == "missing")
@@ -975,14 +979,17 @@ class Audit(object):
         self.info = audit_info(sources)
         self.kerning = audit_kerning(sources, reference_key)
         self.features = audit_features(sources, reference_key, fcmp)
+        self.kerning_compared = sum(1 for s in sources if s.kerning is not None) > 1
+        self.features_compared = sum(1 for s in sources if s.features is not None) > 1
 
     def counts(self):
-        """{tab key: the count its tab shows}: what differs."""
+        """{tab key: the count its tab shows}: what differs; None (no count, not "alike") for kerning or
+        features read in fewer than two sources."""
         return {"glyphs": len(self.glyph_sets.lacking()) + len(self.glyph_sets.codes),
                 "compatibility": len(self.compatibility.incompatible()),
                 "metrics": sum(1 for r in self.info if r.group != "same"),
-                "kerning": len(self.kerning),
-                "features": sum(1 for f in self.features if f.kind != "same")}
+                "kerning": len(self.kerning) if self.kerning or self.kerning_compared else None,
+                "features": sum(1 for f in self.features if f.kind != "same") if self.features_compared else None}
 
 
 # ---------------------------------------------------------------------------
