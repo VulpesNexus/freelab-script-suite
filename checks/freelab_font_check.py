@@ -2916,15 +2916,15 @@ def compact_missing(r, shown=2):
 
 def coverage_text(counts):
     """A bar's summary, from its counts (BAR_LEVELS): "275 of 569 languages (99 within reach)"."""
-    text = u"%d of %s" % (counts[0], counted(sum(counts), u"language"))
+    text = u"%s of %s" % (grouped(counts[0]), counted(sum(counts), u"language"))
     if counts[1]:
-        text += u" (%d within reach)" % counts[1]
+        text += u" (%s within reach)" % grouped(counts[1])
     return text
 
 
 def counts_tip(name, counts):
     """A bar's tooltip: "Latin: 275 covered, 99 within reach, 190 started, 5 missed"."""
-    return u"%s: %d covered, %d within reach, %d started, %d missed." % ((name,) + tuple(counts))
+    return u"%s: %s covered, %s within reach, %s started, %s missed." % ((name,) + tuple(grouped(n) for n in counts))
 
 
 def script_text(s):
@@ -4594,7 +4594,7 @@ class Section(object):
         self.title, self.results, self.why = title, results, why
 
     def heading(self):
-        text = u"%s (%d)" % (self.title, len(self.results))
+        text = u"%s (%s)" % (self.title, grouped(len(self.results)))
         return u"%s: %s" % (text, self.why) if self.why else text
 
 
@@ -4863,7 +4863,7 @@ def shows_uncovered(node):
 
 def uncovered_count_text(count):
     """A family's last column: how many of its languages cannot be checked yet (nothing for none)."""
-    return u"%d not yet covered" % count if count else u""
+    return u"%s not yet covered" % grouped(count) if count else u""
 
 
 def uncovered_sentence(entries, shown=UNCOVERED_NAMED):
@@ -4872,11 +4872,11 @@ def uncovered_sentence(entries, shown=UNCOVERED_NAMED):
         return u""
     names = [one.name for one in entries[:shown]]
     if len(entries) > shown:
-        names.append(u"%d more" % (len(entries) - shown))
+        names.append(u"%s more" % grouped(len(entries) - shown))
     if len(entries) == 1:
         return u"1 more language of it is known and cannot be checked yet (no source says how it is written): %s." % names[0]
-    return (u"%d more languages of it are known and cannot be checked yet (no source says how they are written): %s."
-            % (len(entries), word_list(names)))
+    return (u"%s more languages of it are known and cannot be checked yet (no source says how they are written): %s."
+            % (grouped(len(entries)), word_list(names)))
 
 
 def proxy_sentence(scripts):
@@ -5056,22 +5056,23 @@ def families_line(root, text=u"", hidden=0, level=None, classified=True):
     if not languages:
         if hidden:
             return u"%s, but %s not %s: choose All to see %s." % (
-                u"1 language matches" if hidden == 1 else u"%d languages match" % hidden,
+                u"1 language matches" if hidden == 1 else u"%s languages match" % grouped(hidden),
                 u"is" if hidden == 1 else u"are", state, u"it" if hidden == 1 else u"them")
         if any(one.uncovered for one in root.children):
             return u"No language that can be checked matches."  # (those that cannot are listed and named below)
         return u"No family or language matches."
-    matches = u"1 language matches" if languages == 1 else u"%d languages match" % languages
+    matches = u"1 language matches" if languages == 1 else u"%s languages match" % grouped(languages)
     if not unclassified:
         line = u"%s in %s." % (matches, counted(families, u"family", u"families"))
     elif not families:
         line = u"%s, not classified." % matches
     else:
-        line = u"%s: %d in %s, %d not classified." % (matches, languages - unclassified,
-                                                      counted(families, u"family", u"families"), unclassified)
+        line = u"%s: %s in %s, %s not classified." % (matches, grouped(languages - unclassified),
+                                                      counted(families, u"family", u"families"),
+                                                      grouped(unclassified))
     if hidden:
         line += u" %s, but %s not %s: choose All to see %s." % (
-            u"1 more matches" if hidden == 1 else u"%d more match" % hidden, u"is" if hidden == 1 else u"are",
+            u"1 more matches" if hidden == 1 else u"%s more match" % grouped(hidden), u"is" if hidden == 1 else u"are",
             state, u"it" if hidden == 1 else u"them")
     return line
 
@@ -5086,9 +5087,9 @@ def unlisted_line(found, shown=UNLISTED_SHOWN):
         return (u"Glottolog also lists %s, which none of Font Check's sources documents an orthography for: Font "
                 u"Check cannot check it." % names[0])
     if len(found) > shown:
-        names.append(u"%d more" % (len(found) - shown))
-    return (u"Glottolog also lists %d languages that none of Font Check's sources documents an orthography for, "
-            u"which Font Check cannot check: %s." % (len(found), word_list(names)))
+        names.append(u"%s more" % grouped(len(found) - shown))
+    return (u"Glottolog also lists %s languages that none of Font Check's sources documents an orthography for, "
+            u"which Font Check cannot check: %s." % (grouped(len(found)), word_list(names)))
 
 
 def alias_line(results):
@@ -5098,7 +5099,7 @@ def alias_line(results):
         return u""
     if len(found) == 1:
         return u"%s is found by its other name %s." % (found[0].language.name, found[0].found_by)
-    return u"%d are found by another name: their tooltips say which." % len(found)
+    return u"%s are found by another name: their tooltips say which." % grouped(len(found))
 
 
 def languages_line(sections, text=u"", hidden=0, outside=0, left=0, level=None, nouns=RIGHT_NOUNS["languages"]):
@@ -5115,7 +5116,7 @@ def languages_line(sections, text=u"", hidden=0, outside=0, left=0, level=None, 
         if not found:
             if hidden:  # (every find held back: one sentence, not "none matches" then "1 more matches")
                 lines.append(u"%s, but %s not %s: choose All to see %s." % (
-                    u"1 %s matches" % one if hidden == 1 else u"%d %s match" % (hidden, many),
+                    u"1 %s matches" % one if hidden == 1 else u"%s %s match" % (grouped(hidden), many),
                     u"is" if hidden == 1 else u"are", state, u"it" if hidden == 1 else u"them"))
                 hidden = 0
             else:
@@ -5128,10 +5129,10 @@ def languages_line(sections, text=u"", hidden=0, outside=0, left=0, level=None, 
         elsewhere = sum(len(s.results) for s in sections if s.why)
         if elsewhere:
             lines.append(u"%s under a heading that says why %s not listed otherwise." % (
-                u"1 is" if elsewhere == 1 else u"%d are" % elsewhere, u"it is" if elsewhere == 1 else u"they are"))
+                u"1 is" if elsewhere == 1 else u"%s are" % grouped(elsewhere), u"it is" if elsewhere == 1 else u"they are"))
         if hidden:
             lines.append(u"%s, but %s not %s: choose All to see %s." % (
-                u"1 more matches" if hidden == 1 else u"%d more match" % hidden, u"is" if hidden == 1 else u"are",
+                u"1 more matches" if hidden == 1 else u"%s more match" % grouped(hidden), u"is" if hidden == 1 else u"are",
                 state, u"it" if hidden == 1 else u"them"))
     else:
         if outside:
@@ -5139,7 +5140,7 @@ def languages_line(sections, text=u"", hidden=0, outside=0, left=0, level=None, 
                 counted(outside, u"language"), u"is" if outside == 1 else u"are", u"it" if outside == 1 else u"them"))
         if left:
             lines.append(u"%s left out by the Display choice above: a search finds %s too." % (
-                u"1 language is" if left == 1 else u"%d languages are" % left, u"it" if left == 1 else u"them"))
+                u"1 language is" if left == 1 else u"%s languages are" % grouped(left), u"it" if left == 1 else u"them"))
     return u" ".join(lines)
 
 
@@ -8509,7 +8510,7 @@ class FontCheckDialog(object):
         for one in [one for one in node.children if not isinstance(one, UncoveredNode)]:
             counts_ = level_counts(one.all_results())
             open_ = self.family_open(one)
-            label = u"%s (%d)" % (one.name, sum(counts_))
+            label = u"%s (%s)" % (one.name, grouped(sum(counts_)))
             item = self.item((label, u"", coverage_text(counts_),
                               uncovered_count_text(len(one.uncovered))), len(rows), self.later_tip(tab, one), True)
             item.setData(1, BAR_ROLE, bar_counts(counts_))  # (drawn to the column's width: bar_delegate)
@@ -8557,7 +8558,7 @@ class FontCheckDialog(object):
         for one in [one for one in node.children if isinstance(one, UncoveredNode)]:
             # A family's last node: its languages that cannot be checked yet, their rows made when it is opened
             open_ = self.family_open(one)
-            label = u"%s (%d)" % (one.name, len(one.entries))
+            label = u"%s (%s)" % (one.name, grouped(len(one.entries)))
             item = self.item((label, u"", u"", u""), len(rows), self.later_tip(tab, one), True)
             item.setForeground(0, quiet)
             item.setIcon(0, self.arrow(open_))

@@ -207,6 +207,9 @@ class AddTests(unittest.TestCase):
         self.assertEqual(avm.main([path]), 0)
         problems = avm.check(avm.output_path(path), dict(VALUES, heights={"comma": 600}))
         self.assertTrue(any("another advance height" in p for p in problems), problems)
+        problems = avm.check(avm.output_path(path), dict(VALUES, heights=dict(VALUES["heights"], comma=600)))
+        self.assertIn("1 glyph with another advance height (comma)", problems)
+        self.assertEqual([avm.glyphs(n) for n in (0, 1, 2, 9505)], ["0 glyphs", "1 glyph", "2 glyphs", "9,505 glyphs"])
 
     def test_harfbuzz_sets_the_text_vertically_with_them(self):
         """With uharfbuzz, each glyph's advance height; without it, None (the gate counts a skip as a

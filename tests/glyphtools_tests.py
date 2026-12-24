@@ -3199,6 +3199,9 @@ class BuildTextTests(unittest.TestCase):
         self.assertEqual(ac.search_count(3, 341, u"a", ticked_hidden=5), u"3 of 341 glyphs shown (5 ticked among those hidden).")
         self.assertEqual(ac.search_count(3, 341, u"a", ticked_hidden=1), u"3 of 341 glyphs shown (1 ticked among those hidden).")
         self.assertEqual(ac.search_count(3, 341, u"a"), u"3 of 341 glyphs shown.")
+        self.assertEqual(ac.search_count(1200, 1454, u"a", ticked_hidden=1100),
+                         u"1,200 of 1,454 glyphs shown (1,100 ticked among those hidden).", "thousands set apart")
+        self.assertEqual(ac.search_count(1200, 1454, u"a"), u"1,200 of 1,454 glyphs shown.")
         self.assertEqual([ac.correct_button_text(n) for n in (0, 1, 2)],
                          [u"Correct mirrored components", u"Correct mirrored components of 1 glyph",
                           u"Correct mirrored components of 2 glyphs"])
@@ -5111,6 +5114,7 @@ class ScrollKeptTests(unittest.TestCase):
         self.assertEqual(bar.value, 240, "where the list was scrolled")
         self.assertEqual(dialog.open_sections, {u"Can be built": False}, "a section closed by hand stays closed")
         self.assertEqual(ac.section_title(u"Built in this window (tick to rebuild) (12)"), u"Built in this window (tick to rebuild)")
+        self.assertEqual(ac.section_title(u"Can be built (1,200)"), u"Can be built")
 
 
 class FarOffTests(unittest.TestCase):
@@ -5733,6 +5737,8 @@ class OwnerReportNovember16Tests(unittest.TestCase):
                                                              u"search hides it).")
         self.assertEqual(ac.checks_text(False, 5, 3, 1), u"Unticked 5 glyphs (3 ticked in all, 1 of them not shown).")
         self.assertEqual(ac.checks_text(True, 2, 2, 0, None, u"row"), u"Ticked 2 rows (2 ticked in all).")
+        self.assertEqual(ac.checks_text(True, 1200, 1454, 1100), u"Ticked 1,200 glyphs (1,454 ticked in all, 1,100 of them "
+                         u"not shown).")
 
     def test_the_preview_keeps_its_room(self):
         """Item 119: selecting a glyph that cannot be built hid the editor, its buttons, and the strip, and

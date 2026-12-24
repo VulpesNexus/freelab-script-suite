@@ -183,6 +183,12 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(fc.coverage_text([1, 1, 1, 2]), u"1 of 5 languages (1 within reach)")
         self.assertEqual(fc.coverage_text([1, 0, 0, 0]), u"1 of 1 language")
         self.assertEqual(fc.counts_tip(u"Latin", [1, 1, 1, 2]), u"Latin: 1 covered, 1 within reach, 1 started, 2 missed.")
+        # Thousands set apart in every count, not only in the one that names its noun
+        self.assertEqual(fc.coverage_text([2477, 15, 100, 53]), u"2,477 of 2,645 languages (15 within reach)")
+        self.assertEqual(fc.coverage_text([0, 1200, 0, 0]), u"0 of 1,200 languages (1,200 within reach)")
+        self.assertEqual(fc.counts_tip(u"Latin", [2105, 1003, 1000, 1001]),
+                         u"Latin: 2,105 covered, 1,003 within reach, 1,000 started, 1,001 missed.")
+        self.assertEqual(fc.Section(u"Latin", results * 1000).heading(), u"Latin (5,000)")
         # Started languages sort after the covered ones and before the missed ones
         order = [r.language.base for r in fc.sort_languages(results[::-1], "most")]
         self.assertEqual(order[:3], [[u"a", u"b"], [u"a", u"b", u"c"], [u"a", u"x", u"y", u"z"]])
@@ -1301,6 +1307,18 @@ class NotCoveredTests(unittest.TestCase):
         entry = lambda number: fc.Uncovered(u"x%02d" % number, u"Name %d" % number, (), u"Kxa")
         self.assertEqual([fc.uncovered_count_text(count) for count in (0, 1, 2)],
                          [u"", u"1 not yet covered", u"2 not yet covered"])
+        self.assertEqual(fc.uncovered_count_text(1234), u"1,234 not yet covered")
+        many = fc.uncovered_sentence([entry(n) for n in range(1204)])
+        self.assertTrue(many.startswith(u"1,204 more languages of it are known"), many)
+        self.assertTrue(many.endswith(u"and 1,200 more."), many)
+        self.assertEqual(fc.languages_line([], u"x", 1234, level="nearly"),
+                         u"1,234 languages match, but are not within reach: choose All to see them.")
+        self.assertEqual(fc.languages_line([], left=1234),
+                         u"1,234 languages are left out by the Display choice above: a search finds them too.")
+        found = [(u"x%04d" % n, u"Name %d" % n, u"") for n in range(fc.UNLISTED_SHOWN + 1100)]
+        line = fc.unlisted_line(found)
+        self.assertIn(u"lists {0:,} languages".format(len(found)), line)
+        self.assertTrue(line.endswith(u"and 1,100 more."), line)
         self.assertEqual(fc.uncovered_sentence([]), u"")
         self.assertEqual(fc.uncovered_sentence([entry(1)]),
                          u"1 more language of it is known and cannot be checked yet (no source says how it is "

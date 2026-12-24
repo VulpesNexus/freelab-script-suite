@@ -2354,7 +2354,7 @@ def checks_text(on, changed, checked, hidden, bold=None, noun=u"glyph"):
     shown)", "Unticked 1 glyph (none ticked now)". The numbers in parentheses bold alone (images 297 and
     301: a number with no noun of its own)."""
     bold = bold or (lambda text: text)
-    number = lambda n: bold(u"%d" % n)  # noqa: E731
+    number = lambda n: bold(grouped(n))  # noqa: E731
     if not changed:  # (never "Ticked 0 glyphs": as the shared check_line says it)
         return u"<i>%s</i> changed nothing." % (TICK_ALL if on else TICK_NONE)
     done = u"%s %s" % (u"Ticked" if on else u"Unticked", bold(counted(changed, noun)))
@@ -2481,8 +2481,9 @@ def search_count(shown, total, query, noun=u"glyph", filtered=False, ticked_hidd
     if not (query or u"").strip() and not filtered:
         return u""
     if ticked_hidden:
-        return u"%d of %s shown (%d ticked among those hidden)." % (shown, counted(total, noun), ticked_hidden)
-    return u"%d of %s shown." % (shown, counted(total, noun))
+        return u"%s of %s shown (%s ticked among those hidden)." % (
+            grouped(shown), counted(total, noun), grouped(ticked_hidden))
+    return u"%s of %s shown." % (grouped(shown), counted(total, noun))
 
 
 FIND_A_GLYPH = u"Find a glyph…"  # (a placeholder ends with an ellipsis: image 309)
@@ -2580,7 +2581,7 @@ def left_out_sentence(total, left_out, names=None, bold=None):
     and 301)."""
     names = names or (lambda chars: u" ".join(chars))
     bold = bold or (lambda text: text)
-    number = lambda n: bold(u"%d" % n)  # noqa: E731
+    number = lambda n: bold(grouped(n))  # noqa: E731
     count = sum(len(chars) for _, chars in left_out)
     if not count:
         return u""
@@ -3659,7 +3660,8 @@ def _qt():
 
 
 def counted(number, one, many=None):
-    return u"%d %s" % (number, one if number == 1 else (many or one + u"s"))
+    """"1 glyph", "1,454 glyphs": a count (thousands grouped) with its noun in the right number."""
+    return u"%s %s" % (grouped(number), one if number == 1 else (many or one + u"s"))
 
 
 class FontLabInk(object):
@@ -5880,7 +5882,7 @@ class AnchorPage(object):
             members = [(index, g) for index, g in enumerate(self.glyphs) if g.role in roles]
             if not members:
                 continue
-            top = QtGui.QTreeWidgetItem([u"%s (%d)" % (title, len(members))])
+            top = QtGui.QTreeWidgetItem([u"%s (%s)" % (title, grouped(len(members)))])
             top.setData(0, QtCore.Qt.UserRole, -1)
             self.tree.addTopLevelItem(top)
             top.setFirstColumnSpanned(True)
@@ -5892,7 +5894,7 @@ class AnchorPage(object):
                     groups.setdefault(base_group(g), []).append(index)
                 for label in BASE_GROUP_ORDER:
                     if label in groups:
-                        section = QtGui.QTreeWidgetItem([u"%s (%d)" % (label, len(groups[label]))])
+                        section = QtGui.QTreeWidgetItem([u"%s (%s)" % (label, grouped(len(groups[label])))])
                         section.setData(0, QtCore.Qt.UserRole, -1)
                         top.addChild(section)
                         section.setFirstColumnSpanned(True)
@@ -7714,7 +7716,7 @@ class AccentsDialog(object):
         for title, indexes in groups:
             if not indexes:
                 continue
-            top = QtGui.QTreeWidgetItem([u"%s (%d)" % (title, len(indexes))])
+            top = QtGui.QTreeWidgetItem([u"%s (%s)" % (title, grouped(len(indexes)))])
             self.tree.addTopLevelItem(top)
             top.setFirstColumnSpanned(True)
             self.ak.section_row(top, self.tree)

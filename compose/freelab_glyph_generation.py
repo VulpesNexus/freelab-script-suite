@@ -94,7 +94,8 @@ def char_of(code_hex):
 
 
 def counted(number, one, many=None):
-    return u"%d %s" % (number, one if number == 1 else (many or one + u"s"))
+    """"1 glyph", "1,454 glyphs": a count (thousands grouped) with its noun in the right number."""
+    return u"%s %s" % (u"{:,}".format(int(number)), one if number == 1 else (many or one + u"s"))
 
 
 # ---------------------------------------------------------------------------
@@ -3294,7 +3295,7 @@ class GenerationPage(object):
         for title, members in sections:
             if not members:
                 continue
-            top = QtGui.QTreeWidgetItem([u"%s (%d)" % (title, len(members))])
+            top = QtGui.QTreeWidgetItem([u"%s (%s)" % (title, u"{:,}".format(len(members)))])
             top.setData(0, QtCore.Qt.UserRole, -1)
             self.tree.addTopLevelItem(top)
             top.setFirstColumnSpanned(True)

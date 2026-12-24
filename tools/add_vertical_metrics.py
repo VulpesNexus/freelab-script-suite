@@ -30,6 +30,11 @@ VALUES_SUFFIX = ".vertical.json"
 PROGRESS_GLYPHS = 100  # glyphs measured between two reports (add_tables' progress)
 
 
+def glyphs(count):
+    """"1 glyph", "9,505 glyphs"."""
+    return "{:,} glyph{}".format(count, "" if count == 1 else "s")
+
+
 def values_path(font_path):
     return font_path + VALUES_SUFFIX
 
@@ -253,9 +258,9 @@ def problems_of(font, values):
     vmtx = font["vmtx"].metrics
     wrong = [name for name in order if name not in vmtx or vmtx[name][0] != heights[name]]
     if wrong:
-        problems.append("%d glyphs with another advance height (%s)" % (len(wrong), ", ".join(wrong[:5])))
+        problems.append("%s with another advance height (%s)" % (glyphs(len(wrong)), ", ".join(wrong[:5])))
     if not 1 <= font["vhea"].numberOfVMetrics <= len(order):
-        problems.append("vhea's numberOfVMetrics is %d for %d glyphs" % (font["vhea"].numberOfVMetrics, len(order)))
+        problems.append("vhea's numberOfVMetrics is %d for %s" % (font["vhea"].numberOfVMetrics, glyphs(len(order))))
     if ("CFF " in font or "CFF2" in font):
         if "VORG" not in font:
             problems.append("a CFF font without VORG")
@@ -316,8 +321,8 @@ def main(argv=None):
         print("Nothing was written: the copy's tables read back wrong.")
         return 1
     heights = sorted(set(height for height, _ in metrics.values()))
-    print("Wrote %s: vhea and vmtx%s for %d glyphs (advance heights %s; vertical origin %s)." % (
-        out, " and VORG" if cff else "", len(metrics), ", ".join(str(h) for h in heights[:4]) +
+    print("Wrote %s: vhea and vmtx%s for %s (advance heights %s; vertical origin %s)." % (
+        out, " and VORG" if cff else "", glyphs(len(metrics)), ", ".join(str(h) for h in heights[:4]) +
         (" ..." if len(heights) > 4 else ""), int(round(float(values["origin"])))))
     sample = values.get("sample") or u"あいう"
     shaped = shaped_heights(out, sample)

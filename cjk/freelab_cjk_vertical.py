@@ -52,7 +52,7 @@ TURNS = ("rotated", "rotated flipped", "rotated ccw")
 HOW_LABELS = {"rotated": u"Turned a quarter clockwise", "rotated flipped": u"Turned a quarter clockwise, mirrored",
               "rotated ccw": u"Turned a quarter counterclockwise", "moved": u"Moved"}
 SECTION_LABELS = (("rotated", u"Turned a quarter (brackets, dashes, the long vowel mark)"),
-                  ("moved", u"Moved to the upper right (small kana, comma and full stop)"),
+                  ("moved", u"Moved to the upper right (small kana, comma, and full stop)"),
                   ("ours", u"In FreeLab's code already (written before)"),
                   ("glyph", u"Drawn in the font already, not in its code yet"),
                   ("other", u"Others the fonts give a form (Greek, Cyrillic, symbols): left unticked"),
@@ -1207,7 +1207,7 @@ Gives the font what vertical text needs of it: vertical forms (vert and vrt2), p
 (vpal), vertical kerning (vkrn), and vertical metrics. Nothing is written until you click
 <i>Write</i>.<br><br>
 <b>The list</b>: the characters that turn in vertical text (brackets, dashes, the long vowel mark) and
-those that move to the upper right of their square (small kana, the comma and full stop), as the
+those that move to the upper right of their square (small kana, the comma, and the full stop), as the
 open-licensed CJK fonts make them; each form is built as a component of its glyph, turned or moved.
 A form the font has drawn (a .vert glyph, or the character's vertical presentation form) is used as
 it is; one the font's own code makes is listed and left alone. Then each full-width kana and

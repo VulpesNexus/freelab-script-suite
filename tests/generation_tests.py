@@ -159,6 +159,9 @@ class TableTests(unittest.TestCase):
                 self.assertIn(way["op"], ops, e["code"])
                 self.assertIn(way["confidence"], gg.CONFIDENCES, e["code"])
 
+    def test_a_count_sets_its_thousands_apart(self):
+        self.assertEqual([gg.counted(n, u"glyph") for n in (0, 1, 1454)], [u"0 glyphs", u"1 glyph", u"1,454 glyphs"])
+
     def test_nothing_of_fontlabs_alias_data(self):
         with io.open(os.path.join(HERE, os.pardir, "compose", gg.DATA_FILE), encoding="utf-8") as handle:
             text = handle.read()
