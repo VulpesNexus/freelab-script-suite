@@ -223,6 +223,10 @@ class Layer(object):
     def removeAllShapes(self):
         self.shapes = []
 
+    def update(self):
+        """FontLab measures a layer's box here, not as its shapes are replaced (live, 2026-12-24)."""
+        self.measured = list(self.shapes)
+
 
 class Glyph(object):
     def __init__(self, name, code=None, drawn=True):
@@ -1033,6 +1037,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual(len(font.glyphs), count, "replaced in place: no glyph added")
         after = font.by_name[u"a.alt1"].layers[u"Regular"].shapes
         self.assertTrue(after and not any(shape in before for shape in after), "a.alt1 made again")
+        self.assertEqual(font.by_name[u"a.alt1"].layers[u"Regular"].measured, after, "and measured anew")
         self.assertEqual([step for step in owner.fontlab.flItems.steps if not step.endswith(u"(before)")],
                          steps + [u"FreeLab Feature Code"], "one step of the History: one Undo takes it back")
         done = [text for level, text in owner.logged if level == "done"]

@@ -305,6 +305,10 @@ class FakeLayer(object):
     def addShape(self, shape):
         self.shapes.append(shape)
 
+    def update(self):
+        """FontLab measures a layer's box here, not as its shapes are replaced (live, 2026-12-24)."""
+        self.measured = list(self.shapes)
+
     def setGlyphComponents(self, *args):
         pass
 
@@ -410,6 +414,17 @@ class BuildTests(unittest.TestCase):
         # The glyph's name in italics, a link that opens it (the request of 2026-11-24)
         self.assertIn(u'redraw them): <a href="glyphname:A"><i>A</i></a>.', [line for line in self.logged
                                                                              if "Left as drawn" in line][0])
+
+    def test_a_glyph_redrawn_in_place_is_measured_anew(self):
+        """FontLab kept the old drawing's box over the new one: Auto Spacing showed the old sidebearings as the glyph's
+        (live, 2026-12-24)."""
+        p = FakePackage()
+        layer = self.add(p, "A", 0x41).layers["Regular"]
+        layer.shapes = [Ink("the old drawing")]
+        layer.update()
+        self.dialog(p, [fb.Drawn("A", "A", "sheet", contours=[SQUARE])], replace=True).build_glyphs()
+        self.assertEqual((layer.removals, len(layer.shapes)), (1, 1), self.logged)
+        self.assertEqual(layer.measured, layer.shapes)
 
     def test_a_long_list_of_glyphs_left_is_cut_in_the_log(self):
         p = FakePackage()
