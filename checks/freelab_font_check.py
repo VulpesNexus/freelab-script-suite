@@ -1049,6 +1049,15 @@ def normal_form(form, text):
     return unicodedata.normalize(form, text)
 
 
+def stacks(marks, font):
+    """Whether marks set on one side of a letter stand on one another: a mark of the combining class of
+    the one before it (diaeresis, then macron: both above) needs an anchor on that one, or the two
+    overlap on the letter's anchor."""
+    kind = lambda code: unicodedata.combining(char_of(code)) if code <= 0xFFFF else 0
+    return all(font.attaches(before, mark) for before, mark in zip(marks, marks[1:])
+               if kind(mark) and kind(mark) == kind(before))
+
+
 def support(item, font):
     """How a font has one of a language's characters: HAVE (its own glyph), COMPOSED (its letter and
     marks, which its anchors put together), PARTS (its letter and marks, but no anchors that join
@@ -1077,7 +1086,7 @@ def support(item, font):
     if not all(code in font.codes for code in marks):
         return MISSING, None
     recipe = (base, tuple(marks))
-    if font.attaches is not None and all(font.attaches(base, code) for code in marks):
+    if font.attaches is not None and all(font.attaches(base, code) for code in marks) and stacks(marks, font):
         return COMPOSED, recipe
     return PARTS, recipe
 
@@ -6429,7 +6438,8 @@ class FontCheckDialog(object):
         self.composing.setChecked(True)
         self.composing.setWhatsThis(u"A letter with a diacritic the font lacks as one glyph counts as there when the "
                                     u"font has the letter and the combining mark, and the letter has an anchor the "
-                                    u"mark attaches to (top and _top): applications compose it. Unticked, only the "
+                                    u"mark attaches to (top and _top), and a second mark above or below has one on "
+                                    u"the first: applications compose it. Unticked, only the "
                                     u"font's own glyphs count.")
         tab.settings.addWidget(self.composing)
         self.coverage_button = QtGui.QPushButton("Check")

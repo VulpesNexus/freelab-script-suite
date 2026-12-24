@@ -112,6 +112,16 @@ class SupportTests(unittest.TestCase):
         how, recipe = fc.support(u(0x1E17), font([0x113, 0x301], anchors))
         self.assertEqual((how, recipe), (fc.COMPOSED, (0x113, (0x301,))))
 
+    def test_two_marks_above_need_an_anchor_on_the_first(self):
+        """Both on the letter's anchor, they overlap: the letter counted as composed, and its language as
+        covered."""
+        codes, anchors = [0x61, 0x308, 0x304], {0x61: [u"top"], 0x308: [u"_top"], 0x304: [u"_top"]}
+        self.assertEqual(fc.support(u(0x1DF), font(codes, anchors))[0], fc.PARTS)
+        anchors[0x308] = [u"_top", u"top"]
+        self.assertEqual(fc.support(u(0x1DF), font(codes, anchors))[0], fc.COMPOSED)
+        codes, anchors = [0x61, 0x323, 0x302], {0x61: [u"top", u"bottom"], 0x323: [u"_bottom"], 0x302: [u"_top"]}
+        self.assertEqual(fc.support(u(0x1EAD), font(codes, anchors))[0], fc.COMPOSED, "one below, one above")
+
     def test_unencoded_cluster(self):
         n_dieresis = u"n" + u(0x308)
         anchors = {0x6E: [u"top"], 0x308: [u"_top"]}
