@@ -3148,6 +3148,65 @@ class FixPlanTests(unittest.TestCase):
         self.assertEqual(fc.FIX_LABELS[fc.fix_state(designer)], u"Needs the designer")
 
 
+class MastersWinTests(unittest.TestCase):
+    """Each master exports its own win values: judged by the masters' largest, a master with a smaller one
+    clipped its own glyphs while the check said that Windows clips none, and offered nothing to write."""
+
+    def package(self, **masters):
+        """A font of these masters ({name: (typo ascender, typo descender, winAscent, winDescent)})."""
+        import freelab_font_info as fi
+        fields = ("openTypeOS2TypoAscender", "openTypeOS2TypoDescender", "openTypeOS2WinAscent", "openTypeOS2WinDescent")
+        data = dict((name, dict(dict.fromkeys(fi.MASTER_FIELDS), openTypeOS2TypoLineGap=0, **dict(zip(fields, values))))
+                    for name, values in masters.items())
+
+        class Model(object):
+            def __getattr__(self, field):
+                return data[package.master][field]
+
+        class Package(object):
+            upm, info = 1000.0, Model()
+            fgPackage = type("Fg", (), {"info": type("Info", (), dict(dict.fromkeys(fi.MASTER_FIELDS),
+                                                                      openTypeOS2Selection=[7]))()})()
+
+            def setMaster(self, name, notify=True):
+                self.master = name
+
+        package = Package()
+        package.masters = sorted(masters)
+        package.master = package.masters[0]
+        return package, fi.ExportedInfo(package)
+
+    def test_each_masters_ink_is_judged_by_its_own_win_values(self):
+        package, info = self.package(Bold=(800, -200, 1100, 250), Regular=(950, -250, 900, 250))
+        extents = [fc.Extent(u"A", 0x41, u"Regular", 0.0, 1000.0), fc.Extent(u"A", 0x41, u"Bold", 0.0, 1100.0)]
+        m = fc.read_metrics(package, info)
+        self.assertEqual((m.win_ascent, m.win(u"Regular"), m.win(u"Bold")), (1100, (900, 250), (1100, 250)))
+        self.assertEqual([(c.extent.master, c.above) for c in fc.clipped_glyphs(m, extents)], [(u"Regular", 100)])
+        lines = [line.text for line in fc.check_lines(m, extents, fc.check_metrics(m, extents))]
+        self.assertIn(u"The masters hold different values of Typo ascender, Typo descender, and winAscent", lines)
+        self.assertIn(u"Windows clips 1 glyph at the top, up to 100 units (A)", lines)
+        self.assertNotIn(u"Windows clips no glyph", lines)
+        writes = dict((s.key, s) for s in fc.metric_writes(fc.suggest_metrics(m, extents)[0]))
+        self.assertEqual((writes["win_ascent"].value, fc.now_text(writes["win_ascent"])), (1100, u"1100 (masters differ)"))
+
+    def test_masters_that_agree_say_nothing_of_it(self):
+        package, info = self.package(Bold=(950, -250, 1100, 250), Regular=(950, -250, 1100, 250))
+        m = fc.read_metrics(package, info)
+        self.assertEqual(m.mixed, frozenset())
+        extents = [fc.Extent(u"A", 0x41, u"Regular", 0.0, 1100.0)]
+        self.assertFalse([line for line in fc.check_lines(m, extents, []) if u"masters hold" in line.text])
+
+    def test_a_windescent_of_0_does_not_turn_the_clipping_check_off(self):
+        package, info = self.package(Regular=(960, -240, 700, 0))
+        extents = [fc.Extent(u"A", 0x41, u"Regular", 0.0, 900.0), fc.Extent(u"p", 0x70, u"Regular", -200.0, 500.0)]
+        m = fc.read_metrics(package, info)
+        self.assertEqual([(c.extent.name, c.above, c.below) for c in fc.clipped_glyphs(m, extents)],
+                         [(u"A", 200, 0), (u"p", 0, 200)])
+        self.assertFalse([line for line in fc.check_lines(m, extents, []) if u"not set" in line.text and u"win" in line.text])
+        package, info = self.package(Regular=(960, -240, 0, 0))
+        self.assertFalse(fc.read_metrics(package, info).has_win(), "both 0: not set, as before")
+
+
 class MetricWritesTests(unittest.TestCase):
     def test_writes(self):
         m = fc.VerticalMetrics(upm=1000, cap_height=700, typo_ascender=950, typo_descender=-250, typo_line_gap=0,

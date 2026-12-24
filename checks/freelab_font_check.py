@@ -1435,6 +1435,18 @@ class VerticalMetrics(object):
     def __init__(self, **values):
         for field in self.FIELDS:
             setattr(self, field, values.get(field))
+        self.win_masters = values.get("win_masters") or {}  # {master: (winAscent, winDescent)}: each exports its own
+        self.mixed = frozenset(values.get("mixed") or ())  # the fields whose masters hold different values
+
+    def has_win(self):
+        """Whether the win values are set. A winDescent of 0 beside a winAscent is one: it clips what
+        reaches below the baseline."""
+        return bool(self.win_ascent) and self.win_descent is not None
+
+    def win(self, master):
+        """(winAscent, winDescent) of a master: its own where they are known, else the font's."""
+        ascent, descent = self.win_masters.get(master, (None, None))
+        return ascent or self.win_ascent, self.win_descent if descent is None else descent
 
 
 class Extent(object):
@@ -1529,17 +1541,19 @@ def check_metrics(m, extents, capitals=True):
     ascender above A grave, capitals centered in the line."""
     upm = float(m.upm or 1000)
     found = []
-    if m.win_ascent and m.win_descent:
+    if m.has_win():
         for e in sorted(extents, key=lambda e: (-e.top, e.name, e.master)):
-            if e.top > m.win_ascent:
+            win = m.win(e.master)[0]
+            if e.top > win:
                 found.append(MetricFinding("clip-top", "problem", u"%s reaches %d, %d above winAscent (%d)" % (
-                    e.name, round_units(e.top), round_units(e.top - m.win_ascent), m.win_ascent),
-                    [(e.master, e.name, round_units(e.top - m.win_ascent))], round_units(e.top - m.win_ascent)))
+                    e.name, round_units(e.top), round_units(e.top - win), win),
+                    [(e.master, e.name, round_units(e.top - win))], round_units(e.top - win)))
         for e in sorted(extents, key=lambda e: (e.bottom, e.name, e.master)):
-            if e.bottom < -m.win_descent:
+            win = m.win(e.master)[1]
+            if e.bottom < -win:
                 found.append(MetricFinding("clip-bottom", "problem", u"%s reaches %d, %d below winDescent (%d)" % (
-                    e.name, round_units(e.bottom), round_units(-m.win_descent - e.bottom), m.win_descent),
-                    [(e.master, e.name, round_units(-m.win_descent - e.bottom))], round_units(-m.win_descent - e.bottom)))
+                    e.name, round_units(e.bottom), round_units(-win - e.bottom), win),
+                    [(e.master, e.name, round_units(-win - e.bottom))], round_units(-win - e.bottom)))
     else:
         found.append(MetricFinding("settings", "advice", u"winAscent and winDescent are not set: Windows clips "
                                    u"what reaches past them, so they should reach the font's highest and lowest "
@@ -1599,7 +1613,7 @@ def check_metrics(m, extents, capitals=True):
         found.append(MetricFinding("settings", "advice", u"Neither typo nor hhea ascender and descender are set: "
                                    u"each application then spaces lines its own way", check="unset"))
     bottom, top = family_extent(extents)
-    if m.win_ascent and m.win_descent and top is not None and m.use_typo is not True:
+    if m.has_win() and top is not None and m.use_typo is not True:
         slack = max(m.win_ascent - top, m.win_descent + bottom)
         if slack > WIN_SLACK_SHARE * upm:
             found.append(MetricFinding("settings", "info", u"winAscent and winDescent reach %d past the ink: with Use "
@@ -1609,13 +1623,14 @@ def check_metrics(m, extents, capitals=True):
 
 
 class Suggestion(object):
-    def __init__(self, key, label, now, value):
+    def __init__(self, key, label, now, value, mixed=False):
         self.key, self.label, self.now, self.value = key, label, now, value
+        self.mixed = mixed  # the masters hold different values (now: the one shown for the font)
 
     def changes(self):
         if self.now is None and self.value == 0 and self.key in ZERO_READS_UNSET:
             return False  # (0 reads as not set: written, it would read as not set again)
-        return self.now is None or self.now != self.value
+        return self.now is None or self.now != self.value or self.mixed
 
 
 ZERO_READS_UNSET = ("typo_ascender", "typo_descender", "hhea_ascender", "hhea_descender", "win_ascent", "win_descent")
@@ -1656,7 +1671,7 @@ def suggest_metrics(m, extents, capitals=True, mode="share", share=LINE_SHARE, l
         if m.use_typo is True and (m.typo_ascender or m.typo_descender):
             ascender, descender, gap = m.typo_ascender, m.typo_descender, m.typo_line_gap or 0
             notes.append(u"Use Typo Metrics was on: the typo values keep the font's line spacing.")
-        elif m.win_ascent and m.win_descent:
+        elif m.has_win():
             ascender, descender, gap = m.win_ascent, -m.win_descent, 0
             notes.append(u"Use Typo Metrics was off: the old win values become the typo values, so Windows keeps "
                          u"the font's line spacing.")
@@ -1701,7 +1716,7 @@ def suggest_metrics(m, extents, capitals=True, mode="share", share=LINE_SHARE, l
               "use_typo": True}
     if top is not None:
         notes.append(u"winAscent and winDescent reach the highest and lowest ink of every glyph %s." % in_masters(extents))
-    return [Suggestion(key, label, getattr(m, key), values[key]) for key, label in SUGGESTED], notes
+    return [Suggestion(key, label, getattr(m, key), values[key], key in m.mixed) for key, label in SUGGESTED], notes
 
 
 def suggestion_text(s):
@@ -1715,7 +1730,7 @@ def now_text(s):
         return u"not set"
     if s.key == "use_typo":
         return u"on" if s.now else u"off"
-    return u"%d" % round_units(s.now)
+    return (u"%d (masters differ)" if s.mixed else u"%d") % round_units(s.now)
 
 
 # ---------------------------------------------------------------------------
@@ -3153,14 +3168,15 @@ class Clipped(object):
 
 def clipped_glyphs(m, extents, master=None):
     """[Clipped], the worst first: in the master given, or each glyph once, in its worst master."""
-    if not (m.win_ascent and m.win_descent):
+    if not m.has_win():
         return []
     found = {}
     for e in extents:
         if master is not None and e.master != master:
             continue
-        above = max(0, round_units(e.top - m.win_ascent))
-        below = max(0, round_units(-m.win_descent - e.bottom))
+        ascent, descent = m.win(e.master)
+        above = max(0, round_units(e.top - ascent))
+        below = max(0, round_units(-descent - e.bottom))
         if not above and not below:
             continue
         clipped = Clipped(e, above, below)
@@ -3189,25 +3205,34 @@ def check_lines(m, extents, findings, capitals=True):
         return u"\n".join(f.text for f in by.get(check, []))
 
     warn, info, ok = [], [], []
-    if m.win_ascent and m.win_descent:
+    apart = [label for key, label in SUGGESTED if key in m.mixed and key.replace("hhea", "typo") not in
+             (m.mixed if key.startswith("hhea") else ())]  # (hhea follows typo: said once)
+    if apart:
+        warn.append(CheckLine("warn", u"The masters hold different values of %s" % word_list(apart),
+                              u"FontLab exports each master with its own: styles of one family should share theirs."))
+    own = m.mixed & set(("win_ascent", "win_descent"))
+    if m.has_win():
         for side, word in (("above", u"at the top"), ("below", u"at the bottom")):
             worst = {}
             for e in extents:
-                over = round_units(e.top - m.win_ascent if side == "above" else -m.win_descent - e.bottom)
+                ascent, descent = m.win(e.master)
+                over = round_units(e.top - ascent if side == "above" else -descent - e.bottom)
                 if over > worst.get(e.name, 0):
                     worst[e.name] = over
             rows = sorted(worst.items(), key=lambda item: (-item[1], item[0]))
             if rows:
                 warn.append(CheckLine("warn", u"Windows clips %s %s, up to %s (%s)" % (
                     counted(len(rows), u"glyph"), word, counted(int(rows[0][1]), u"unit"), rows[0][0]),
-                    u"Windows cuts off what reaches %s %s (%d): %s." % (
+                    u"Windows cuts off what reaches %s %s (%s): %s." % (
                         side, u"winAscent" if side == "above" else u"winDescent",
-                        m.win_ascent if side == "above" else m.win_descent,
+                        u"each master's own" if own else u"%d" % (m.win_ascent if side == "above" else m.win_descent),
                         u", ".join(u"%s %d" % row for row in rows[:20]) +
                         (u"\N{HORIZONTAL ELLIPSIS}" if len(rows) > 20 else u"")),
                     [name for name, _ in rows]))
         if not any(line.glyphs for line in warn):
-            ok.append(CheckLine("ok", u"Windows clips no glyph", u"winAscent (%d) and winDescent (%d) reach past the "
+            ok.append(CheckLine("ok", u"Windows clips no glyph", u"Each master's winAscent and winDescent reach past the "
+                                u"ink of its glyphs." if own else
+                                u"winAscent (%d) and winDescent (%d) reach past the "
                                 u"ink of every glyph %s." % (m.win_ascent, m.win_descent, in_masters(extents))))
     else:
         warn.append(CheckLine("warn", u"winAscent and winDescent are not set", tip("win-unset")))
@@ -3392,6 +3417,25 @@ def read_metrics(package, info=None):
     def set_or_none(found):
         return found if found else None  # (an ascender or descender of 0: not set)
 
+    def win_pair(ascent, descent):
+        """The win values: a winAscent of 0 reads as not set, and a winDescent of 0 too without one."""
+        return set_or_none(ascent), descent if ascent else set_or_none(descent)
+
+    # Each master exports its own values (freelab_font_info: ExportedInfo.master_values)
+    held, mixed = {}, set()
+    if getattr(type(info), "master_values", None) is not None:
+        for key, field in INFO_FIELDS:
+            try:
+                held[key] = info.master_values(field)
+            except Exception:
+                continue
+            if len(set(round_units(one) if one else 0 for one in held[key].values())) > 1:
+                mixed.add(key)
+    descents = held.get("win_descent", {})
+    win_masters = dict((master, win_pair(ascent, descents.get(master)))
+                       for master, ascent in held.get("win_ascent", {}).items())
+    win_ascent, win_descent = win_pair(value(info, "openTypeOS2WinAscent"), value(info, "openTypeOS2WinDescent"))
+
     return VerticalMetrics(
         upm=value(package, "upm"), ascender=value(package, "ascender_value"), descender=value(package, "descender_value"),
         x_height=value(package, "xHeight_value"), cap_height=value(package, "capsHeight_value"),
@@ -3402,9 +3446,7 @@ def read_metrics(package, info=None):
         hhea_ascender=set_or_none(value(info, "openTypeHheaAscender")),
         hhea_descender=set_or_none(value(info, "openTypeHheaDescender")),
         hhea_line_gap=value(info, "openTypeHheaLineGap"),
-        win_ascent=set_or_none(value(info, "openTypeOS2WinAscent")),
-        win_descent=set_or_none(value(info, "openTypeOS2WinDescent")),
-        use_typo=use_typo)
+        win_ascent=win_ascent, win_descent=win_descent, use_typo=use_typo, win_masters=win_masters, mixed=mixed)
 
 
 def read_outline(layer):
@@ -9518,7 +9560,7 @@ class FontCheckDialog(object):
                     if p is not None and (e.name, e.master) == (chosen.extent.name, chosen.extent.master):
                         p.selected = True
             pictures = [p for p in pictures if p is not None]
-            win = (m.win_ascent, m.win_descent) if m.win_ascent and m.win_descent else None
+            win = (m.win_ascent, m.win_descent) if m.has_win() else None
             width = int(_prop(self.diagram, "width") or 0) or 600
             height = int(_prop(self.diagram, "height") or 0) or 500
             pixmap = diagram_pixmap(width, height, diagram_lines(m, self.suggestions), pictures, line_values(m),
@@ -9609,7 +9651,7 @@ class FontCheckDialog(object):
             if picture is None:
                 continue
             over = u"+%d" % c.worst()
-            item = QtGui.QListWidgetItem(self.icon(clip_tile, picture, (m.win_ascent, m.win_descent), over, colors, font),
+            item = QtGui.QListWidgetItem(self.icon(clip_tile, picture, m.win(c.extent.master), over, colors, font),
                                          u"")
             item.setData(QtCore.Qt.UserRole, at)
             sides = []
