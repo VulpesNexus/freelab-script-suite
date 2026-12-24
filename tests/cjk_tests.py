@@ -723,7 +723,7 @@ class StaleCodeTests(unittest.TestCase):
         others: the font's glyphs that are no syllables."""
         every = dict(shapes_of, **others)
         dialog, features = self.make({})
-        self.updated = []
+        self.updated, self.set_anew = [], []  # (the layers updated since FontLab was told of the write, and before)
         layers = dict((name, type("Layer", (), {"shapes": shapes, "advanceWidth": 1000.0,
                                                 "update": lambda l, name=name: self.updated.append(name)})())
                       for name, shapes in every.items())
@@ -736,9 +736,13 @@ class StaleCodeTests(unittest.TestCase):
         dialog.ak.built_on = staticmethod(ak.built_on)
         dialog.ak.glyph_names_linked = staticmethod(ak.glyph_names_linked)
         self.named = []
+
+        def told(fontlab, package, title, glyphs=()):
+            self.named.append([glyph.name for glyph in glyphs])
+            self.set_anew.extend(self.updated)
+            del self.updated[:]
         for step in ("before_changes", "notify_changed"):
-            setattr(dialog.ak, step, staticmethod(
-                lambda fontlab, package, title, glyphs=(): self.named.append([glyph.name for glyph in glyphs])))
+            setattr(dialog.ak, step, staticmethod(told))
         dialog.palt_box = dialog.halt_box = type("Box", (), {"checked": False})()
         dialog.trims = []
         dialog.hangul_chosen = lambda: [type("Choice", (), {"shape": cj.hangul_shape(code)})()
@@ -760,6 +764,7 @@ class StaleCodeTests(unittest.TestCase):
         failing = layers[u"uniAC01"]
         self.assertEqual([s.transform.dx() for s in failing.shapes], [0.0, 0.0], "its first shape moved back")
         self.assertEqual(failing.advanceWidth, 1000.0)
+        self.assertEqual(sorted(self.set_anew), [u"uniAC00", u"uniAC01"], "their boxes measured anew, the failed one's too")
         texts = [text for _, text in self.logged]
         self.assertTrue(any(u"Set 1 syllable width before it stopped" in text for text in texts), texts)
         self.assertNotIn(u"Wrote nothing.", texts)
@@ -784,7 +789,8 @@ class StaleCodeTests(unittest.TestCase):
         self.assertEqual([layers[name].advanceWidth for name in (u"uniAC01", u"uni326E")], [900.0, 1000.0])
         named = [u"uniAC00", u"uniAC01", u"turned", u"uni326E", u"uni326E.alt"]
         self.assertEqual([sorted(names) for names in self.named], [sorted(named)] * 2, "before the write too, for Undo")
-        self.assertEqual(sorted(self.updated), sorted(named), "each layer's box read anew")
+        self.assertEqual(sorted(self.set_anew), [u"uniAC00", u"uniAC01", u"uniAC04"], "each syllable's box measured anew")
+        self.assertEqual(sorted(self.updated), sorted(named), "and, with their glyphs' new outlines, those of components")
         self.assertIn(("info", u"2 glyphs built on the syllables set stay as drawn."), self.logged)
 
     def test_syllables_no_glyph_is_built_on_are_not_named(self):
@@ -804,6 +810,86 @@ class StaleCodeTests(unittest.TestCase):
         self.assertTrue(any(u"could not be put back" in text and u"glyphname:uniAC00" in text for text in texts),
                         self.logged)
         self.assertNotIn(u"Wrote nothing.", [text for _, text in self.logged])
+
+    class BoxedLayer(object):
+        """A syllable's layer as FontLab 7.2 keeps it: once a script has moved its shapes, its box stays where it was
+        until update() (live, 2026-12-24)."""
+
+        def __init__(self, left, right, width):
+            self.ink, self.advanceWidth, self.shapes = (left, right), width, [StaleCodeTests.Shape()]
+            self.update()
+
+        def update(self):
+            left, right = [edge + self.shapes[0].transform.dx() for edge in self.ink]
+            self.boundingBox = type("Rect", (), {"left": lambda r: left, "right": lambda r: right,
+                                                 "width": lambda r: right - left})()
+
+        def sides(self):
+            """(its left and right sidebearings as drawn, whatever its box says, its width)."""
+            moved = self.shapes[0].transform.dx()
+            return self.ink[0] + moved, self.advanceWidth - self.ink[1] - moved, self.advanceWidth
+
+    def hangul_window(self):
+        """(CJK Spacing over three drawn syllables in two masters, {(name, master): its BoxedLayer}): measured and
+        written by its own code, and measured again after a write, as its list is made again."""
+        dialog, features = self.make({})
+        inks = {u"uniAC00": (56.0, 880.0), u"uniB098": (75.0, 880.0), u"uniACE0": (38.0, 854.0)}
+        masters = [u"Regular", u"Bold"]
+        layers = dict(((name, master), self.BoxedLayer(left - 9.0 * at, right + 9.0 * at, 1000.0))
+                      for name, (left, right) in inks.items() for at, master in enumerate(masters))
+        glyphs = dict((name, type("Glyph", (), {
+            "name": name, "update": lambda g: None,
+            "getLayerByName": lambda g, master, name=name: layers.get((name, master))})()) for name in inks)
+        package = dialog.package
+        package.masters, package.master, package.upm = masters, masters[0], 1000.0
+        package.findName = lambda name: glyphs.get(name)
+        package.fgPackage.glyphs = [type("Fg", (), {"name": name})() for name in sorted(inks)]
+        dialog.hangul_glyphs = [(int(name[3:], 16), name) for name in sorted(inks)]
+        dialog.hangul_model, dialog.hangul_checks, dialog.trims = HangulTests.MODEL, {}, []
+        dialog.hangul_box = type("Box", (), {"currentIndex": 0})()
+        dialog.palt_box = dialog.halt_box = type("Box", (), {"checked": False})()
+        del dialog.hangul_chosen  # (the window's own, not make's)
+        dialog.ak.built_on, dialog.ak.glyph_names_linked = staticmethod(ak.built_on), staticmethod(ak.glyph_names_linked)
+        for step in ("before_changes", "notify_changed"):
+            setattr(dialog.ak, step, staticmethod(lambda fontlab, package, title, glyphs=(): None))
+        dialog.run = dialog.measure_hangul
+        old = cj._qt
+        cj._qt = lambda: (None, type("Gui", (), {"QTransform": StaleCodeTests.Transform}))
+        self.addCleanup(setattr, cj, "_qt", old)
+        return dialog, layers
+
+    @staticmethod
+    def choose_hangul(dialog, mode):
+        """The Hangul setting chosen, the syllables measured for it (plan_hangul)."""
+        dialog.hangul_box.currentIndex = [key for key, _ in cj.HANGUL_MODES].index(mode)
+        dialog.measure_hangul()
+
+    def test_the_same_button_clicked_again_moves_no_syllable_again(self):
+        """The list, made again after a write, was measured by FontLab's old boxes: it offered every syllable the move
+        just made, and a second click made it again (live, 2026-12-24: a font's syllables 18 units further each time)."""
+        dialog, layers = self.hangul_window()
+        self.choose_hangul(dialog, "proportional")
+        self.assertEqual(len(dialog.hangul), 3)
+        dialog.write()
+        once = dict((key, layer.sides()) for key, layer in layers.items())
+        self.assertEqual(once[u"uniACE0", u"Regular"], (28.0, 25.0, 869.0))
+        self.assertEqual(once[u"uniAC00", u"Bold"], (30.0, 55.0, 927.0))
+        dialog.write()  # (the same button, nothing changed in between)
+        self.assertEqual(dict((key, layer.sides()) for key, layer in layers.items()), once, "nothing moved again")
+        self.assertEqual(self.logged[-1][1], u"Wrote nothing.")
+        self.assertEqual([len(dialog.measure_hangul(master)) for master in (u"Bold", u"Regular")], [0, 0], "nor offered")
+
+    def test_one_width_right_after_a_proportional_write_centers_the_ink(self):
+        """Measured by the old boxes, 26 of 29 syllables came out off the middle, by up to 40 units (live, 2026-12-24)."""
+        dialog, layers = self.hangul_window()
+        for mode in ("proportional", "fixed"):
+            self.choose_hangul(dialog, mode)
+            dialog.write()
+        for (name, master), layer in sorted(layers.items()):
+            left, right, width = layer.sides()
+            self.assertLessEqual(abs(left - right), 1.0, (name, master, left, right))
+        self.assertEqual([len(set(layer.advanceWidth for (_, own), layer in layers.items() if own == master))
+                          for master in (u"Regular", u"Bold")], [1, 1], "one width in each master")
 
     def test_a_new_prefix_is_seen_too(self):
         """The font's own positions are read through the prefix's classes: one changed since is a change."""

@@ -1187,6 +1187,18 @@ def put_back_layer(layer, shapes, saved, QtGui):
         return False
 
 
+def measure_anew(*things):
+    """FontLab told to measure and draw each of these anew (a layer a script set, then its glyph). Until then a layer
+    whose shapes a script moved keeps its old box, and the list is measured by these boxes: made again after a write,
+    it offered each syllable the move just made, a second click made it again, and one width chosen next left the ink
+    off the middle (live, 2026-12-24)."""
+    for thing in things:
+        try:
+            thing.update()
+        except Exception:
+            pass  # (a redraw)
+
+
 def component_name(shape):
     """The name of the glyph a component draws, or None for an outline of the glyph's own."""
     try:
@@ -2260,12 +2272,9 @@ class CJKSpacingDialog(object):
         self.step(WRITE_STEPS, UPDATE_STEP, 0.0, False)
         glyphs = self.glyphs_named(package)
         status = self.ak.notify_changed(self.fontlab, package, u"FreeLab CJK Spacing", glyphs)
-        for glyph in glyphs:  # (their layers' boxes measured anew: FontLab keeps a composite's old one)
+        for glyph in glyphs:  # (measured anew once FontLab draws their components' new outlines)
             for master in self.hangul_parts:
-                try:
-                    glyph.getLayerByName(master).update()
-                except Exception:
-                    pass  # (a redraw)
+                measure_anew(glyph.getLayerByName(master))
         compiled = u""
         if written:
             self.step(WRITE_STEPS, COMPILE_STEP, 0.0, False)
@@ -2361,15 +2370,9 @@ class CJKSpacingDialog(object):
                     layer.advanceWidth = change.advance
                 except Exception:
                     self.hangul_failed = (change.name, master, put_back_layer(layer, own, saved, QtGui))
-                    try:
-                        glyph.update()
-                    except Exception:
-                        pass
+                    measure_anew(layer, glyph)
                     raise
-                try:
-                    glyph.update()
-                except Exception:
-                    pass
+                measure_anew(layer, glyph)
                 self.hangul_moved.setdefault(master, {})[u"%s" % change.name] = change.shift
                 self.hangul_written += 1
         return self.hangul_written
