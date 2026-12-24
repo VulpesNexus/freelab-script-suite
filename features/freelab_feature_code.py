@@ -2114,8 +2114,26 @@ def hand_name(text):
     return match.group(1) if match else None
 
 
+def fea_unstring(text):
+    """A feature file's name string as text (fea_string's escapes read back)."""
+    return re.sub(r"\\([0-9A-Fa-f]{4})", lambda match: unichr_(int(match.group(1), 16)), text)
+
+
+def edited_name(info, text):
+    """The name FreeLab's own block gives a set, where it is not the one FreeLab suggested for the
+    substitutions the block holds: a name typed by hand, which the font's code alone keeps. Else None."""
+    block = block_text(text, BEGIN % FORMS, END % FORMS)
+    match = re.search(r'(?:featureNames|FeatUILabelNameID)\s*\{[^}]*?name\s+"([^"]*)"', block or u"")
+    if match is None:
+        return None
+    name = fea_unstring(match.group(1))
+    written = re.findall(r"\bsub\s+([^\s;]+)\s+by\s+([^\s;]+)\s*;", block)
+    return name if name.strip() and name != suggest_set_name(info, written) else None
+
+
 def set_features(info, texts):
-    """ss01 to ss20 and cv01 to cv99, from the glyphs named with them, each with a suggested name."""
+    """ss01 to ss20 and cv01 to cv99, from the glyphs named with them, each with a suggested name, or
+    the one typed by hand when FreeLab wrote the set (edited_name)."""
     found = []
     for tag in SET_TAGS:
         pairs = [(base, form) for base, form in sorted(info.index.get(tag, {}).items())
@@ -2129,6 +2147,8 @@ def set_features(info, texts):
         feature.hand_name = hand_name(texts.get(tag))
         if feature.hand_name:
             feature.name = feature.first_name = feature.hand_name
+        else:
+            feature.name = feature.first_name = edited_name(info, texts.get(tag)) or feature.name
         found.append(feature)
     return found
 

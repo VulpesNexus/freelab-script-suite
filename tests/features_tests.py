@@ -756,6 +756,23 @@ class SetTests(unittest.TestCase):
             code = u'feature ss01 { featureNames { name 3 1 %s "Alt a"; }; } ss01;' % language
             self.assertEqual(fc.hand_name(code), u"Alt a", language)
 
+    def test_a_set_name_typed_by_hand_is_read_back_from_the_font(self):
+        """A new window suggested the name again, and the next write put the suggestion over the typed one,
+        which the font's code alone held."""
+        info = fc.FontInfo(["a", "b", "a.ss01", "b.ss01"], {"a": 0x61, "b": 0x62})
+        sets = lambda info, texts: [f for f in fc.form_features(info, texts)[0] if f.tag == "ss01"][0]
+        for name in (u"Infant shapes", u'Formes d\u2019enfant "a" \\ b'):
+            first = sets(info, {})
+            self.assertEqual(first.name, u"Alternate a and b")
+            first.name = name
+            texts = fc.forms_texts([first], {})
+            again = sets(info, texts)
+            self.assertEqual((again.name, again.first_name, again.hand_name, again.kind), (name, name, None, "freelab"))
+            self.assertEqual(fc.forms_texts([again], texts), {}, "nothing to update")
+        suggested = fc.forms_texts([sets(info, {})], {})
+        more = fc.FontInfo(["a", "b", "c", "a.ss01", "b.ss01", "c.ss01"], {"a": 0x61, "b": 0x62, "c": 0x63})
+        self.assertEqual(sets(more, suggested).name, u"Alternate a, b, and c", "FreeLab's own suggestion follows the glyphs")
+
     def test_hand_name_and_escapes(self):
         text = u'feature ss01 {\n  featureNames { name "Round a"; };\n  sub a by a.ss01;\n} ss01;\n'
         feature = fc.set_features(make_info([u"a.ss01"]), {"ss01": text})[0]
