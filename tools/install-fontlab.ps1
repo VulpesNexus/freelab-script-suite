@@ -397,6 +397,8 @@ if ($Uninstall) {
     }
     $installed = @(@($files | ForEach-Object { Join-Path $scripts $_.Name }) + @($retired | ForEach-Object { Join-Path $scripts $_ }) +
         @($preSubfolder | ForEach-Object { Join-Path $rootScripts $_ }))  # (the Scripts folder itself held these before 0.3)
+    # Python 2's compiled copies beside the scripts and helper modules (name.pyc, name.modulec)
+    $installed += @($files | Where-Object { $_.Name -match '\.(py|module)$' } | ForEach-Object { Join-Path $scripts ($_.Name + 'c') })
     foreach ($target in $installed) {
         if (Test-Path $target) {
             try { [System.IO.File]::Delete($target); Write-Output "Removed $target" }

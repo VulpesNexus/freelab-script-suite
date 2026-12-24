@@ -25,8 +25,8 @@ KERN = re.search(r"#define FREELAB_KERN_VERSION (\d+)", (ROOT / "kerning" / "nat
 LEGACY = b"# >>> FreeLab (managed by FreeLab tools/install-fontlab.ps1; -Uninstall removes it)\ndef _freelab_startup():\n    pass\n# <<< FreeLab\n"
 MCP = b"# >>> FreeLab MCP (managed by FreeLab MCP tools/install-fontlab.ps1; -Uninstall removes it)\nmcp = 1\n# <<< FreeLab MCP\n"
 MINE = b"import fontlab\nprint('mine')\n"
-# Font Check's font, five files; the repository holds the first alone, each release publishes the four
-# others beside it, and the tools work without them, as does the installer.
+# Font Check's font, five files, all in the repository since 0.3.0; the tools work without the last four, as
+# does the installer.
 FONT_FILES = ["FreeLang-Essential.ttf", "FreeLang-CJK.ttf", "FreeLangPlus-General.ttf",
               "FreeLangPlus-Mongolian-Tibetan.ttf", "FreeLangPlus-Duployan.ttf"]
 OPTIONAL_FONTS = FONT_FILES[1:]
@@ -268,11 +268,13 @@ class InstallerTests(unittest.TestCase):
     def test_uninstall_removes_only_its_own(self):
         self.write(MINE + MCP)
         self.assertEqual(self.run_installer()[0], 0)
-        (self.scripts / "FreeLab" / "freelab_listener.py").write_text("other")
+        for name in ("freelab_listener.py", "freelab_listener.pyc", "freelab_auto_kerning.pyc", "freelab_font_info.modulec"):
+            (self.scripts / "FreeLab" / name).write_text("other")
         code, out = self.run_installer("-Uninstall")
         self.assertEqual(code, 0, out)
         self.assertEqual(self.read(), MINE + MCP)
-        self.assertEqual(sorted(p.name for p in (self.scripts / "FreeLab").iterdir()), ["freelab_listener.py"])
+        self.assertEqual(sorted(p.name for p in (self.scripts / "FreeLab").iterdir()),
+                         ["freelab_listener.py", "freelab_listener.pyc"], "FreeLab's compiled copies go, FreeLab MCP's stay")
         self.assertFalse((self.state / "cache").exists())
         self.assertFalse((self.state / "darkmode.log").exists())
         self.assertFalse((self.state / "kerning-cache").exists(), "Auto Kerning's remembered analyses go too")
@@ -585,6 +587,13 @@ class ReleaseFolderTests(unittest.TestCase):
         listed = sorted(name[len("FreeLab/"):] for name in names if name.endswith(".py"))
         self.assertNotIn("freelab_glyph_generation.py", listed)
         self.assertNotIn("freelab_trace.py", listed)
+
+    def test_the_scripts_look_for_the_libraries_a_release_ships(self):
+        dark = (ROOT / "darkmode" / "freelab_dark_mode.py").read_text(encoding="utf-8")
+        kern = (ROOT / "kerning" / "freelab_auto_kerning.py").read_text(encoding="utf-8")
+        self.assertEqual((re.search(r"^NATIVE_VERSION = (\d+)", dark, re.M).group(1),
+                          re.search(r"^HOOKS_VERSION = (\d+)", dark, re.M).group(1),
+                          re.search(r"^KERN_VERSION = (\d+)", kern, re.M).group(1)), (VERSION, HOOKS, KERN))
 
     def test_a_library_not_built_stops_the_packing(self):
         with self.assertRaises(SystemExit):

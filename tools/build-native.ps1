@@ -2,7 +2,7 @@
 #
 #   build-native.ps1 [-Out <path>] [-Hooks | -Kern]
 #
-# -Hooks builds the experimental native dark mode instead (darkmode/native/freelab_hooks.c, which
+# -Hooks builds dark mode's native engine instead (darkmode/native/freelab_hooks.c, which
 # includes freelab_pixels.c), into freelab_hooks-v<version>.dll. -Kern builds the auto kerning
 # core instead (kerning/native/freelab_kern.c), into freelab_kern-v<version>.dll.
 #
@@ -51,7 +51,8 @@ try {
             & $exe -O2 -shared -m64 -nostdlib -fno-builtin '-Wl,/noentry' -o "$name.dll" "$name.c"
         } else {
             $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-            $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+            $vs = $null
+            if (Test-Path $vswhere) { $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath }
             if (-not $vs) { throw 'No compiler found: install LLVM (clang) or Visual Studio with the C++ tools.' }
             $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
             cmd.exe /d /c "`"$vcvars`" >nul && cl /nologo /O2 /GS- /LD $name.c /Fe$name.dll /link /NODEFAULTLIB /NOENTRY"

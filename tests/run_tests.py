@@ -1,4 +1,4 @@
-"""Run every FreeLab test: dark mode and its native helper under Python 3, then dark mode under Python 2.7.
+"""Run every FreeLab suite under Python 3, then the suites of the scripts FontLab runs under Python 2.7.
 
 FontLab 7 embeds Python 2.7, so the Python 2.7 run is part of the gate. Get that
 interpreter with tools/get-python27.ps1 (it lands in %LOCALAPPDATA%\\FreeLab, or
@@ -12,6 +12,7 @@ or tests were skipped (the native helper not built), unless --skip-py27 or
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -81,14 +82,15 @@ def run_py3() -> tuple[bool, list[str]]:
     return result.wasSuccessful(), sorted(set(reason for _test, reason in result.skipped))
 
 
-def run_py27() -> bool | None:
+def run_py27() -> tuple[bool | None, int]:
+    """(passed, tests skipped); None when Python 2.7 is missing."""
     if not PY27.is_file():
-        return None
+        return None, 0
     env = dict(os.environ, PYTHONIOENCODING="utf-8", FREELAB_NO_AUTOSTART="1")
     env.pop("PYTHONPATH", None)
     env.pop("PYTHONHOME", None)
     work = Path(tempfile.mkdtemp(prefix="freelab-py27-"))
-    ok = True
+    ok, skipped = True, 0
     try:
         for rel in PY27_FILES:
             if rel in PY27_OPTIONAL and not (ROOT / rel).is_file():
@@ -118,9 +120,11 @@ def run_py27() -> bool | None:
             sys.stdout.write(proc.stdout)
             sys.stdout.write(proc.stderr)
             ok = ok and proc.returncode == 0
+            skips = re.search(r"skipped=(\d+)", proc.stderr)
+            skipped += int(skips.group(1)) if skips else 0
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    return ok
+    return ok, skipped
 
 
 def main() -> int:
@@ -129,18 +133,18 @@ def main() -> int:
     parser.add_argument("--skip-native", action="store_true", help="do not fail when the native helper is not built")
     args = parser.parse_args()
 
-    print("== Python %s: dark mode and native helper" % sys.version.split()[0])
+    print("== Python %s: every suite" % sys.version.split()[0])
     ok3, skipped = run_py3()
     for reason in skipped:
         print("SKIPPED: %s" % reason)
 
-    print("\n== Python 2.7: dark mode")
-    ok27 = run_py27()
+    print("\n== Python 2.7: the scripts FontLab runs")
+    ok27, skipped27 = run_py27()
     if ok27 is None:
         print("Python 2.7 not found at %s; run tools/get-python27.ps1." % PY27)
 
-    print("\nSUMMARY python3=%s python27=%s skipped=%d" % (
-        "pass" if ok3 else "FAIL", {None: "missing", True: "pass", False: "FAIL"}[ok27], len(skipped)))
+    print("\nSUMMARY python3=%s python27=%s skipped=%d skipped27=%d" % (
+        "pass" if ok3 else "FAIL", {None: "missing", True: "pass", False: "FAIL"}[ok27], len(skipped), skipped27))
     if not ok3 or ok27 is False:
         return 1
     if ok27 is None and not args.skip_py27:
