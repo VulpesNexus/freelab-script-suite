@@ -27,6 +27,7 @@ Recorded where they belong, not planned:
 
 - Dark mode's remaining cost, *Overlay Fonts*' own slowness on a large font, and Matchmaker's dotted line not seen again: [DARKMODE.md](DARKMODE.md#known-limits).
 - macOS: FreeLab is for Windows ([INSTALL.md](INSTALL.md#macos)).
+- FontLab's *Scripts* entries stopped answering twice, cause unknown; *Scripts > Refresh Scripts* brings them back: [WINDOWS.md](WINDOWS.md#the-menu).
 - Glyph Compose leaves the strokes of scaled superscripts, subscripts, and other scaled glyphs as scaled, since no one rule fits the corpus ([GLYPH-COMPOSE.md](GLYPH-COMPOSE.md#what-it-leaves-and-why)).
 
 Reads and writes through an AI app belong to FreeLab MCP, the separate `freelab-mcp` repository.

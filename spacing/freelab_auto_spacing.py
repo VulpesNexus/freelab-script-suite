@@ -2,12 +2,12 @@
 # -*- coding: utf-8 -*-
 """FreeLab auto spacing, from FontLab's Scripts menu.
 
-Suggests sidebearings for the drawn letters of the current master (Latin, Armenian, Georgian, and
-proportional kana), so that each sits beside the font's straight references (H for capitals, n for
-lowercase; their own in the other scripts) as the references sit beside each other, measured by Auto
-Kerning's two methods (halfkern's and contour distance). Shows each glyph between
-its references as it is and as suggested, and changes only the glyphs you leave ticked. Glyphs
-built from components follow the letters they are built on.
+Suggests sidebearings for the drawn letters of the current master (Latin, Cyrillic, Greek, Armenian,
+Georgian, Devanagari, Hebrew, Thaana, and proportional kana), so that each sits beside the font's
+straight references (H for capitals, n for lowercase; their own in the other scripts) as the
+references sit beside each other, measured by Auto Kerning's two methods (halfkern's and contour
+distance). Shows each glyph between its references as it is and as suggested, and changes only the
+glyphs you leave ticked. Glyphs built from components follow the letters they are built on.
 
 The references themselves (H, O, l, n, o, 0, 8) are the designer's: they set the spacing, as in
 Walter Tracy's method, and are never changed.

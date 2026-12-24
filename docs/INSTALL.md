@@ -23,7 +23,7 @@ The native libraries are in the folder's *bin*; the tools take the ones the inst
 
 ## Install from the source
 
-Start FontLab once, so that it writes its startup script, then quit it and run *tools/install-fontlab.ps1*. It:
+Start FontLab once, so that it writes its startup script, then quit it and run the installer from this repository's folder, `powershell -ExecutionPolicy Bypass -File tools\install-fontlab.ps1` (by default, Windows blocks PowerShell scripts run without that option). It:
 
 - copies every FreeLab tool and its data into FontLab's user *Scripts* folder (*Documents\FontLab\FontLab 7\Scripts\FreeLab*). Scripts run from that folder, not from this repository: Python 2.7 cannot open files whose path the Windows ANSI code page cannot spell ([PYTHON27.md](PYTHON27.md#paths)).
 - adds a marked block to FontLab's startup script that arranges the *Scripts > FreeLab* menu, starts tab docking, and applies dark mode at launch when it was left on. The startup script must be UTF-8 text, and its line endings are kept. The original startup script is kept as *startupScript.py.freelab-backup*, and each change keeps the file it replaced as *startupScript.py.freelab-previous*.
@@ -43,7 +43,9 @@ FreeLab is for Windows: macOS is not supported, nothing has run on a Mac, and no
 
 ## Tests
 
-*python tests/run_tests.py* runs everything under Python 3, including the native helper's tests, then the suites of the scripts FontLab runs (dark mode, the font tools, and tab docking) under Python 2.7, which *tools/get-python27.ps1* fetches (a hash-checked copy of the official package, kept outside the repository: [PYTHON27.md](PYTHON27.md#the-test-interpreter)). The gate fails if the Python 2.7 run is missing or the native helper is not built (*tools/build-native.ps1*).
+*python tests/run_tests.py* runs every suite under Python 3, including the native helper's tests, then the suites of the scripts FontLab runs (dark mode, the font tools, and tab docking) under Python 2.7, which *tools/get-python27.ps1* fetches (a hash-checked copy of the official package, kept outside the repository: [PYTHON27.md](PYTHON27.md#the-test-interpreter)). The gate fails if the Python 2.7 run is missing or the native helper is not built (*tools/build-native.ps1*).
+
+Two checks run on their own, under Python 3: *tests/hooks_selftest.py* (the native engine's wrappers on FontLab's own Qt; needs FontLab installed and the path of the built hooks library) and *tests/render_tab_cross.py* (a dark document tab drawn offscreen with and without FontLab's hover button, which must come out the same to the pixel: [DESIGN.md](../DESIGN.md); needs PySide6).
 
 ## The tools folder
 

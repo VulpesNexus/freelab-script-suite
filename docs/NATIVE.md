@@ -46,15 +46,11 @@ The library has no C runtime and no imports; dark mode passes it the Qt librarie
 
 ## Status
 
-The library is at version 49 (`FREELAB_HOOKS_VERSION`); the comparison below was made at version 17.
-
-Seen live in FontLab 7.2.0 at hooks version 17 (2026-11-08), compared pixel by pixel with the script engine on the same main window (glyph window, font window, panels): the two differ only where the window was in another state (scrolled lists, focus), in a few antialiased pixels, in the glyph window's zoom buttons (lighter, easier to see natively) and two tool icons' tints, and in the Metrics panel, where the native engine leaves no dark remnants. Switching on takes as long with either engine. Version 18 keeps the cached images' and pixmaps' storage 8-byte aligned; version 19 adds the color-font rule above; version 20 hooks all or nothing (a slot that cannot be written puts back the ones written before it, and the script engine runs) and spares pictures only in images, at a quarter of their pixels.
-
-Fixed since the tests of version 10, and waiting for review: the cursor's shadow and fringe (cursors read the dark palette again; FontLab makes them when it starts or when the tool changes), the dialogs' text (*Export Profiles*, *Preferences*, *Font Info*: dialogs are the script engine's again), FontAudit's badges, the black parts of list icons, the FontLab logo (a label image: white artwork is kept by either engine), the Metrics panel's stale values while scrolling, the glyph canvas's labels (the name, width, and sidebearings), and the white line under some tab strips.
+The library is at version 49 (`FREELAB_HOOKS_VERSION`). It hooks all or nothing: a slot that cannot be written puts back the ones written before it, and the pixel engine runs.
 
 ## The two engines
 
-Measured on 2026-11-26 in one FontLab session on the desktop in daily use (FontLab 7.2.0.7649, the main window with its tabs and panels as they were laid out, the same fonts open), switching between the engines and light mode with nothing else changed. Times are wall-clock, from inside FontLab; each figure is a range or the median of several runs.
+Measured on 2026-11-26 in one FontLab session on the desktop in daily use (FontLab 7.2.0.7649, the main window with its tabs and panels as they were laid out, the same fonts open), switching between the engines and light mode with nothing else changed. Times are wall-clock, from inside FontLab; each figure is a range or the median of several runs. They were taken before hooks version 36, later the same day, which stopped drawing the dock, the panels, and the Font window through effects. Measured after it with the native engine, switching tabs to a Font window and back takes 180 to 480 ms (light mode: 72 to 240 ms), and a forced repaint of the main window 5 ms ([DARKMODE.md](DARKMODE.md#cost)). The pixel engine was not measured again.
 
 | | Light mode (dark mode off) | Native engine | Pixel ("script") engine |
 |---|---|---|---|
@@ -69,7 +65,7 @@ Measured on 2026-11-26 in one FontLab session on the desktop in daily use (FontL
 | **How** | Maps the colors FontLab hands to Qt while it paints its own surfaces, before anything is drawn | Draws each surface in FontLab's light look and maps the pixels after |
 | **Correctness** | Nothing to recognize: every mark FontLab draws (pills, measurement boxes, a tool's live values, lines over template glyphs) comes out dark as drawn, and Qt draws light text on dark itself, with grayscale smoothing (ClearType light on dark had deep colored edges that broke the letters, so the hooked surfaces and native-ink lists ask for grayscale, as dark applications draw their text) | Each kind of mark is recognized after the fact by a rule of its own; their states and overlaps keep producing cases no rule covers (the canvas reviews of November 25 and 26) |
 | **Partial repaints** | Each color is mapped the same way every time | A small repaint can map differently from a full one (lists kept dark remnants while scrolling) |
-| **Speed** | About 1.7 times the cost of light mode on repaints | About 3 times |
+| **Speed** | About 1.7 times the cost of light mode on repaints, before hooks version 36 (above) | About 3 times |
 | **Stability** | Native code patches FontLab's import table in memory: a fault in a wrapper ends FontLab, and the start guard then falls back to the pixel engine for later sessions. The self-test calls all 32 wrappers on FontLab's own Qt; no crash in this session | Python and Qt effects only. This month's crashes came from effects and PythonQt (wrappers freed twice, an effect's source asked for outside its drawing, nested drawing while a color was dragged), each fixed |
 | **Compatibility** | Qt 5.14.2 (64-bit, FontLab 7.2's) only; checked at start, and the pixel engine runs otherwise | Any FontLab 7 build whose widgets it knows |
 | **Screenshots from inside FontLab** | Qt's own grabs (a widget's picture, FreeLab MCP's) render FontLab's surfaces light: the hooks map only painting on screen. The screen itself is dark | As on screen |
@@ -81,7 +77,7 @@ The native engine covers what FontLab paints itself, 96 surfaces in the session 
 - Lists whose rows FontLab's own delegates paint (FontAudit's badges, the Elements tree), list headers, the zigzag edge where a panel continues, and the History list.
 - Dialogs, and the interface's fields, selectors, and text boxes (some 600 ink and defringe effects in the session measured): the same under both engines.
 - TrueType Hinting's preview (ClearType on purpose: the subpixel effect).
-- Cursors: FontLab paints them into pictures, which the hooks leave as they are; neither engine alters them.
+- Cursors: FontLab paints them into pictures, which the hooks leave as they are. Dark mode itself replaces two on the canvas, the Contour tool's and TrueType Hinting's ([DARKMODE.md](DARKMODE.md#known-limits)).
 - A color font's pictures are drawn as they are only while that font is the current one (one flag for all of FontLab).
 
 ### When one engine takes the other's place

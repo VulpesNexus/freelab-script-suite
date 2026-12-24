@@ -221,8 +221,8 @@ def _run(dialog, watch, slots, dm):
             print("FreeLab dark mode: the change could not be shown (%r)." % (exc,))  # repr: ASCII in Python 2
 
     def system_light(*_args):
-        """Under Automatic while Windows is light, FontLab is light: mixed and the shade do nothing until
-        Windows turns dark, so they are grayed out; checked again every few seconds while the dialog is
+        """Under Automatic while Windows is light, FontLab is light: mixed, the shade, and the engine do nothing
+        until Windows turns dark, so they are grayed out; checked again every few seconds while the dialog is
         open, so a theme that changes on a schedule shows here too. A Qt slot and a timer's: nothing
         may escape it."""
         try:

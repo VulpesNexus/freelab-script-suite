@@ -79,7 +79,7 @@ FontLab 7's FontAudit ([manual](https://help.fontlab.com/fontlab/7/manual/FontAu
 | Prior art | License | What it shows |
 |---|---|---|
 | [adobe-type-tools/drawBotProofing](https://github.com/adobe-type-tools/drawBotProofing) | MIT | one PDF proof per question: glyph grids, figure spacing, vertical metrics, accents in words, spacing strings, waterfalls, overlays of fonts |
-| [silnrsi/fontproof](https://github.com/silnrsi/fontproof) | MIT | PDF waterfalls, Unicode charts, feature on/off comparisons, preset spacing and kerning texts |
+| [sile-typesetter/fontproof](https://github.com/sile-typesetter/fontproof) | MIT | PDF waterfalls, Unicode charts, feature on/off comparisons, preset spacing and kerning texts |
 | [impallari/Font-Testing-Page](https://github.com/impallari/Font-Testing-Page) | MIT (texts CC BY-SA 3.0) | an HTML page to drop a font on: sizes, Adhesion text, kerning, diacritics of 103 languages |
 | Adhesion Text ([Typographica](https://typographica.org/?p=3760)) | idea | real words made only of the letters drawn so far |
 | [hoeflerco/proofs](https://github.com/hoeflerco/proofs) | CC BY-NC-SA 4.0 | texts that isolate each letter's shape and fit; non-commercial, so not shipped with FreeLab |

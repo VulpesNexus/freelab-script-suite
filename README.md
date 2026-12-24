@@ -60,7 +60,7 @@ Each open font has its own FreeLab window, named after it; its tools menu and ar
 
 Nothing is compiled: the archive holds FreeLab's three native libraries built (the pixel helper, the native dark mode engine, and the auto kerning core), and its fonts.
 
-To install from the source instead, with LLVM (clang) or Visual Studio's C++ tools to build the native libraries: start FontLab once, quit it, and run *tools/install-fontlab.ps1* (`-Uninstall` takes it all out again).
+To install from the source instead, with LLVM (clang) or Visual Studio's C++ tools to build the native libraries: start FontLab once, quit it, and run `powershell -ExecutionPolicy Bypass -File tools\install-fontlab.ps1` from the repository's folder (`-Uninstall` added at the end takes it all out again).
 
 Both ways in full, and what each writes and keeps: [docs/INSTALL.md](docs/INSTALL.md).
 

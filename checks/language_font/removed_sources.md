@@ -4,7 +4,7 @@
 
 ## Sources that are no longer sources
 
-GNU Unifont 17.0.05, from *https://ftp.gnu.org/gnu/unifont/unifont-17.0.05/*. It supplied sixteen characters until 2026-11-13, when Unicodia Funky's outlines replaced its pixel glyphs; no build reads it since. Deleted on 2026-11-13. The same files can be downloaded again from that address.
+GNU Unifont 17.0.05, from *https://ftp.gnu.org/gnu/unifont/unifont-17.0.05/*. It supplied sixteen characters until 2026-11-13, when Unicodia Funky's outlines replaced its pixel glyphs; no build reads it since. Deleted on 2026-11-13. The same files can be downloaded again from that address. A later version, 18.0.01, has been a source again since 2026-11-14, only for the characters that no outline font FreeLang can take has ([SOURCES.md](../../docs/SOURCES.md#in-use)).
 
 | File | Bytes | SHA-256 |
 | --- | --- | --- |
