@@ -722,8 +722,13 @@ def pair_components(a, b):
         if k is not None:
             used.add(k)
             pairs.append([i, k])
-    # (one already in its place never gains by an exchange: left out, so fonts made of dots stay quick)
+    # (one already in its place never gains by an exchange, nor do two moved the same way: left out, with the
+    # names whose components all moved alike, so fonts made of dots stay quick, a shifted glyph's too)
     away = [pair for pair in pairs if apart(*pair) > 0.001]
+    moves = {}
+    for i, k in away:
+        moves.setdefault(a[i][0], set()).add(tuple(round(float(q) - float(p), 3) for p, q in zip(a[i][1], b[k][1])))
+    away = [pair for pair in away if len(moves[a[pair[0]][0]]) > 1]
     nearer = True
     while nearer:
         nearer = False

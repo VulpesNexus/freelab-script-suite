@@ -392,6 +392,27 @@ class GlyphTests(unittest.TestCase):
         four = ((0, 0), (100, 0), (100, 100), (0, 100))
         self.assertEqual(said(dots(*four), dots(*(four[1:] + four[:1]))), [u"components in another order"])
 
+    def test_many_components_moved_alike_are_quick(self):
+        # a glyph of a dot font, shifted: its distances measured once a dot, not once a pair of dots
+        class CountedMath(object):
+            calls = 0
+
+            @classmethod
+            def sqrt(cls, value):
+                cls.calls += 1
+                return math.sqrt(value)
+
+        def dots(dx):
+            return [(u"dot", (1, 0, 0, 1, 50 * (n % 10) + dx, 50 * (n // 10))) for n in range(100)]
+
+        kept, fcmp.math = fcmp.math, CountedMath
+        try:
+            pairs = fcmp.pair_components(dots(0), dots(60))
+        finally:
+            fcmp.math = kept
+        self.assertEqual(pairs, [(n, n) for n in range(100)])
+        self.assertLessEqual(CountedMath.calls, 200)
+
     def test_names_and_codes(self):
         found = fcmp.compare_glyph(glyph(u"uni00E9", [0xE9]), glyph(u"eacute", [0xE9, 0x65]))
         self.assertEqual(found[0].text, u"named uni00E9 and eacute; code points U+00E9 and U+0065 U+00E9")
